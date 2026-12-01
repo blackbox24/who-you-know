@@ -1,0 +1,179 @@
+"""Money flows: fund -> hold in escrow -> release (transfer) or refund.
+
+Rules:
+* Money state only changes on a *confirmed* signal from Paystack (verify call
+  or signed webhook), never on a redirect alone.
+* Every confirmation is idempotent: the Transaction row is locked and checked
+  before anything is written, so a webhook and a callback racing each other
+  (or Paystack retrying) can't double-credit escrow.
+"""
+import logging
+
+from django.conf import settings
+from django.db import transaction as db_tx
+from django.urls import reverse
+
+from apps.projects.models import Milestone
+from apps.projects.services import transition
+
+from . import paystack
+from .models import LedgerEntry, Transaction, new_reference
+
+log = logging.getLogger("apps.payments")
+S = Milestone.Status
+
+
+# --- Funding ---------------------------------------------------------------
+def start_funding(milestone, client):
+    """Create a pending funding Transaction and return Paystack's checkout URL."""
+    if milestone.status != S.PENDING_FUNDING:
+        raise ValueError("Milestone is not awaiting funding")
+    txn = Transaction.objects.create(
+        milestone=milestone, kind=Transaction.Kind.FUNDING, reference=new_reference("VPF"),
+        amount=milestone.amount, currency=milestone.project.currency,
+    )
+    data = paystack.initialize_transaction(
+        email=client.email, amount=txn.amount, reference=txn.reference, currency=txn.currency,
+        callback_url=settings.SITE_URL + reverse("payments:callback"),
+        metadata={"milestone_id": milestone.pk, "project_id": milestone.project_id, "kind": "funding"},
+    )
+    txn.paystack_code = data.get("access_code", "")
+    txn.save(update_fields=["paystack_code", "updated_at"])
+    return data["authorization_url"]
+
+
+def confirm_funding(reference, data=None):
+    """Mark a funding transaction successful. Safe to call many times.
+
+    `data` is the Paystack transaction object (from webhook or verify). If not
+    given we call verify ourselves.
+    """
+    if data is None:
+        data = paystack.verify_transaction(reference)
+    with db_tx.atomic():
+        txn = Transaction.objects.select_for_update().get(reference=reference, kind=Transaction.Kind.FUNDING)
+        if txn.status == Transaction.Status.SUCCESS:
+            return txn  # already processed
+        if data.get("status") != "success":
+            return txn
+        # Never trust the amount from the client; check what Paystack actually charged.
+        if int(data.get("amount", 0)) != txn.amount or data.get("currency") != txn.currency:
+            txn.status = Transaction.Status.FAILED
+            txn.gateway_response = data
+            txn.save()
+            log.error("Amount/currency mismatch on %s", reference)
+            return txn
+        txn.status = Transaction.Status.SUCCESS
+        txn.paystack_id = str(data.get("id", ""))
+        txn.fees = int(data.get("fees") or 0)
+        txn.gateway_response = data
+        txn.save()
+        LedgerEntry.objects.create(
+            milestone=txn.milestone, transaction=txn, entry_type=LedgerEntry.EntryType.ESCROW_IN, amount=txn.amount
+        )
+        transition(txn.milestone_id, S.FUNDED, note=f"Funded via Paystack ({reference})")
+    return txn
+
+
+# --- Release ---------------------------------------------------------------
+def release_milestone(milestone_id, actor=None):
+    """Approved milestone -> transfer to the freelancer's default payout account."""
+    with db_tx.atomic():
+        m = transition(milestone_id, S.RELEASING, actor=actor, note="Payout started")
+        account = m.project.freelancer.default_payout_account if m.project.freelancer else None
+        if account is None:
+            raise ValueError("Freelancer has no payout account")
+        if m.escrow_balance < m.amount:
+            raise ValueError("Escrow balance is lower than the milestone amount")
+        txn = Transaction.objects.create(
+            milestone=m, kind=Transaction.Kind.PAYOUT, reference=new_reference("VPP"),
+            amount=m.amount, currency=m.project.currency, simulated=settings.PAYOUT_MODE != "paystack",
+        )
+
+    if txn.simulated:
+        return complete_payout(txn.reference, {"status": "success", "simulated": True})
+
+    try:
+        data = paystack.initiate_transfer(
+            amount=txn.amount, recipient_code=account.paystack_recipient_code, reference=txn.reference,
+            reason=f"VaultPay: {m.title}"[:100], currency=txn.currency,
+        )
+    except paystack.PaystackError as exc:
+        fail_payout(txn.reference, {"error": str(exc), **exc.response})
+        raise
+    Transaction.objects.filter(pk=txn.pk).update(
+        paystack_code=data.get("transfer_code", ""), paystack_id=str(data.get("id", "")), gateway_response=data
+    )
+    # Final state arrives via transfer.success / transfer.failed webhooks.
+    return txn
+
+
+def complete_payout(reference, data):
+    with db_tx.atomic():
+        txn = Transaction.objects.select_for_update().get(reference=reference, kind=Transaction.Kind.PAYOUT)
+        if txn.status == Transaction.Status.SUCCESS:
+            return txn
+        txn.status = Transaction.Status.SUCCESS
+        txn.gateway_response = data
+        txn.save()
+        LedgerEntry.objects.create(
+            milestone=txn.milestone, transaction=txn, entry_type=LedgerEntry.EntryType.PAYOUT, amount=-txn.amount
+        )
+        transition(txn.milestone_id, S.RELEASED, note="Simulated payout" if txn.simulated else "Transfer successful")
+    return txn
+
+
+def fail_payout(reference, data, reversed_=False):
+    with db_tx.atomic():
+        txn = Transaction.objects.select_for_update().get(reference=reference, kind=Transaction.Kind.PAYOUT)
+        if txn.status in (Transaction.Status.FAILED, Transaction.Status.REVERSED):
+            return txn
+        was_success = txn.status == Transaction.Status.SUCCESS
+        txn.status = Transaction.Status.REVERSED if reversed_ else Transaction.Status.FAILED
+        txn.gateway_response = data
+        txn.save()
+        if was_success:
+            # Reversal after success: put the money back in escrow with a new row.
+            back = Transaction.objects.create(
+                milestone=txn.milestone, kind=Transaction.Kind.FUNDING, status=Transaction.Status.SUCCESS,
+                reference=new_reference("VPR"), amount=txn.amount, currency=txn.currency,
+                gateway_response={"reversal_of": reference},
+            )
+            LedgerEntry.objects.create(
+                milestone=txn.milestone, transaction=back, entry_type=LedgerEntry.EntryType.ESCROW_IN, amount=txn.amount
+            )
+        else:
+            transition(txn.milestone_id, S.APPROVED, note=f"Transfer {txn.status}; can be retried")
+    return txn
+
+
+# --- Refunds ---------------------------------------------------------------
+def refund_milestone(milestone_id, actor=None, note=""):
+    m = Milestone.objects.get(pk=milestone_id)
+    funding = m.transactions.filter(kind=Transaction.Kind.FUNDING, status=Transaction.Status.SUCCESS).first()
+    if funding is None:
+        raise ValueError("No successful funding to refund")
+    txn = Transaction.objects.create(
+        milestone=m, kind=Transaction.Kind.REFUND, reference=new_reference("VPX"),
+        amount=m.escrow_balance, currency=funding.currency, simulated=settings.PAYOUT_MODE != "paystack",
+    )
+    if txn.simulated:
+        return complete_refund(txn.reference, {"status": "processed", "simulated": True}, actor=actor, note=note)
+    data = paystack.create_refund(transaction_reference=funding.reference, amount=txn.amount)
+    Transaction.objects.filter(pk=txn.pk).update(paystack_id=str(data.get("id", "")), gateway_response=data)
+    return txn
+
+
+def complete_refund(reference, data, actor=None, note=""):
+    with db_tx.atomic():
+        txn = Transaction.objects.select_for_update().get(reference=reference, kind=Transaction.Kind.REFUND)
+        if txn.status == Transaction.Status.SUCCESS:
+            return txn
+        txn.status = Transaction.Status.SUCCESS
+        txn.gateway_response = data
+        txn.save()
+        LedgerEntry.objects.create(
+            milestone=txn.milestone, transaction=txn, entry_type=LedgerEntry.EntryType.REFUND, amount=-txn.amount
+        )
+        transition(txn.milestone_id, S.REFUNDED, actor=actor, note=note or "Refunded to client")
+    return txn

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Log in{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-md rounded-xl border bg-white p-6">
+  <h1 class="mb-4 text-xl font-bold">Log in</h1>
+  <form method="post">{% csrf_token %}
+    {% for field in form %}<div class="mb-4"><label class="mb-1 block text-sm font-medium">{{ field.label }}</label>
+    <input name="{{ field.html_name }}" type="{% if 'password' in field.name %}password{% else %}text{% endif %}" class="w-full rounded-lg border border-slate-300 px-3 py-2" required></div>{% endfor %}
+    {% if form.errors %}<p class="mb-3 text-sm text-red-600">Wrong username or password.</p>{% endif %}
+    <button class="w-full rounded-lg bg-emerald-700 py-2.5 font-semibold text-white">Log in</button></form>
+</div>
+{% endblock %}

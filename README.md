@@ -1,0 +1,43 @@
+# VaultPay
+
+Escrow and milestone payments for African freelancers, built on Paystack for the #BuildWithPaystack challenge.
+
+A client funds each milestone through Paystack Checkout. VaultPay holds the money on an escrow ledger and, when the client approves the work, pays the freelancer's mobile money or bank account with a Paystack Transfer. Either side can raise a dispute, which freezes the funds until an admin releases or refunds them.
+
+## Paystack features used
+| Feature | Where |
+|---|---|
+| Transaction Initialize + Verify (Checkout) | `apps/payments/services.py` → `start_funding`, `confirm_funding` |
+| Webhooks (HMAC-SHA512 verified, deduplicated) | `apps/payments/webhooks.py` |
+| Transfer Recipients (MoMo `mobile_money`, Ghana bank `ghipss`, Nigeria `nuban`) | `apps/accounts/views.py` |
+| Transfers (with idempotent `reference`) | `release_milestone` |
+| Refunds | `refund_milestone` |
+
+Events handled: `charge.success`, `transfer.success`, `transfer.failed`, `transfer.reversed`, `refund.processed`, `refund.failed`.
+
+## How the money stays safe
+- Amounts are integers in pesewas/kobo, never floats.
+- A milestone only counts as funded after a server-side verify call or a signed webhook confirms it, and only if the amount and currency match. The redirect alone is never enough.
+- Every confirmation locks the Transaction row (`select_for_update`) and checks it first, so duplicate webhooks, or a webhook racing the callback, can't credit escrow twice. This is tested.
+- Escrow balance = the sum of append-only `LedgerEntry` rows for that milestone.
+- Milestone status can only move along the allowed paths in `Milestone.TRANSITIONS`, and every move writes an `ActivityLog` row.
+- A failed transfer puts the milestone back to *Approved* and the money stays in escrow, so the payout can be retried.
+
+## Payout modes
+`PAYOUT_MODE=simulated` (default): funding uses real Paystack test checkout, while payouts and refunds are recorded without calling Paystack and are labelled "(sim)" in the UI.
+`PAYOUT_MODE=paystack`: real Transfers and Refunds. Paystack only offers Transfers to **Registered Businesses**, and fully automatic payouts need transfer OTP turned off (Dashboard → Developers → Transfer approvals).
+
+## Run locally
+```bash
+pip install -r requirements.txt
+npm install && npm run css        # builds static/css/app.css (Tailwind)
+cp .env.example .env              # add your Paystack test keys, then export them
+python manage.py migrate
+python manage.py createsuperuser  # admin resolves disputes
+python manage.py runserver
+python manage.py test apps
+```
+To receive webhooks locally, expose port 8000 (for example with ngrok) and set the webhook URL in Paystack to `https://<host>/payments/webhooks/paystack/`.
+
+## Deploy (Render / Railway)
+Set `DATABASE_URL`, `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=False`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, `SITE_URL`, and the Paystack keys. The build command is `pip install -r requirements.txt && python manage.py collectstatic --noinput` and the start command is in the `Procfile`. Commit `static/css/app.css` so the host doesn't need Node.

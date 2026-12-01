@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}New project{% endblock %}
+{% block content %}
+<h1 class="mb-6 text-2xl font-bold">New project</h1>
+<form method="post" x-data="{ count: {{ formset.total_form_count }} }">{% csrf_token %}
+  <div class="mb-6 rounded-xl border bg-white p-6">{% include "partials/form_fields.html" %}</div>
+  {{ formset.management_form }}
+  {% if formset.non_form_errors %}<p class="mb-3 text-sm text-red-600">{{ formset.non_form_errors }}</p>{% endif %}
+  <h2 class="mb-3 font-semibold">Milestones</h2>
+  <div id="milestones" class="space-y-4">
+    {% for form in formset %}
+    <div class="rounded-xl border bg-white p-5"><p class="mb-3 text-sm font-semibold text-slate-500">Milestone {{ forloop.counter }}</p>{% include "partials/form_fields.html" %}</div>
+    {% endfor %}
+  </div>
+  <template x-ref="tpl"><div class="rounded-xl border bg-white p-5"><p class="mb-3 text-sm font-semibold text-slate-500">New milestone</p>{% with form=formset.empty_form %}{% include "partials/form_fields.html" %}{% endwith %}</div></template>
+  <button type="button" class="mt-4 rounded-lg border px-4 py-2 text-sm"
+    @click="document.getElementById('milestones').insertAdjacentHTML('beforeend', $refs.tpl.innerHTML.replaceAll('__prefix__', count)); count++; document.getElementById('id_milestones-TOTAL_FORMS').value = count">+ Add milestone</button>
+  <div class="mt-8"><button class="rounded-lg bg-emerald-700 px-6 py-3 font-semibold text-white">Create project</button></div>
+</form>
+{% endblock %}

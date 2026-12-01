@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Sign up{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-md rounded-xl border bg-white p-6">
+  <h1 class="mb-4 text-xl font-bold">Create your account</h1>
+  <form method="post">{% csrf_token %}{% include "partials/form_fields.html" %}
+    <button class="w-full rounded-lg bg-emerald-700 py-2.5 font-semibold text-white">Sign up</button></form>
+  <p class="mt-4 text-center text-sm">Already have an account? <a class="text-emerald-700" href="{% url 'login' %}">Log in</a></p>
+</div>
+{% endblock %}

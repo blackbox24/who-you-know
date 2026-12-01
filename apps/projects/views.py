@@ -1,0 +1,115 @@
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
+
+from apps.payments import paystack
+from apps.payments.services import release_milestone
+
+from .forms import MilestoneFormSet, ProjectForm, SubmitWorkForm
+from .models import Milestone, Project
+from .services import InvalidTransition, transition
+
+S = Milestone.Status
+
+
+@login_required
+def project_create(request):
+    if not request.user.is_client:
+        raise PermissionDenied("Only clients create projects")
+    project = Project(client=request.user, currency=settings.VAULTPAY_CURRENCY)
+    form = ProjectForm(request.POST or None, instance=project)
+    formset = MilestoneFormSet(request.POST or None, instance=project)
+    if request.method == "POST" and form.is_valid() and formset.is_valid():
+        with transaction.atomic():
+            form.save()
+            for i, f in enumerate(formset.save(commit=False), start=1):
+                f.order = i
+                f.save()
+        messages.success(request, "Project created. Share the invite link with your freelancer.")
+        return redirect(project)
+    return render(request, "projects/create.html", {"form": form, "formset": formset})
+
+
+def _milestone_for(request, pk):
+    m = get_object_or_404(Milestone.objects.select_related("project"), pk=pk)
+    if not m.project.is_party(request.user):
+        raise PermissionDenied
+    return m
+
+
+@login_required
+def project_detail(request, pk):
+    project = get_object_or_404(Project.objects.select_related("client", "freelancer"), pk=pk)
+    if not project.is_party(request.user):
+        raise PermissionDenied
+    return render(request, "projects/detail.html", {
+        "project": project,
+        "milestones": project.milestones.prefetch_related("activity", "transactions"),
+        "invite_url": request.build_absolute_uri(f"/projects/join/{project.invite_code}/"),
+        "payout_mode": settings.PAYOUT_MODE,
+    })
+
+
+@login_required
+def project_join(request, code):
+    project = get_object_or_404(Project, invite_code=code)
+    if request.method == "POST":
+        if not request.user.is_freelancer:
+            messages.error(request, "Only freelancer accounts can join a project.")
+        elif project.freelancer_id and project.freelancer_id != request.user.pk:
+            messages.error(request, "This project already has a freelancer.")
+        else:
+            project.freelancer = request.user
+            project.save(update_fields=["freelancer"])
+            messages.success(request, f"You joined “{project.title}”.")
+            return redirect(project)
+    return render(request, "projects/join.html", {"project": project})
+
+
+def _card(request, m):
+    """Re-render one milestone card (HTMX swap target)."""
+    m.refresh_from_db()
+    return render(request, "partials/milestone_card.html", {
+        "m": m, "project": m.project, "payout_mode": settings.PAYOUT_MODE,
+    })
+
+
+@login_required
+def milestone_submit(request, pk):
+    m = _milestone_for(request, pk)
+    if request.user != m.project.freelancer:
+        raise PermissionDenied
+    form = SubmitWorkForm(request.POST or None, instance=m)
+    if request.method == "POST" and form.is_valid():
+        try:
+            transition(m.pk, S.SUBMITTED, actor=request.user, note="Work submitted",
+                       submission_note=form.cleaned_data["submission_note"],
+                       submission_link=form.cleaned_data["submission_link"])
+        except InvalidTransition as exc:
+            messages.error(request, str(exc))
+        return _card(request, m)
+    return render(request, "partials/submit_form.html", {"m": m, "form": form})
+
+
+@login_required
+@require_POST
+def milestone_review(request, pk, decision):
+    m = _milestone_for(request, pk)
+    if request.user != m.project.client:
+        raise PermissionDenied
+    try:
+        if decision == "approve":
+            transition(m.pk, S.APPROVED, actor=request.user, note="Approved by client")
+            release_milestone(m.pk, actor=request.user)
+        elif decision == "changes":
+            transition(m.pk, S.FUNDED, actor=request.user, note="Changes requested",
+                       review_note=request.POST.get("review_note", ""))
+        elif decision == "retry":
+            release_milestone(m.pk, actor=request.user)
+    except (InvalidTransition, ValueError, paystack.PaystackError) as exc:
+        messages.error(request, f"Could not complete that: {exc}")
+    return _card(request, m)
