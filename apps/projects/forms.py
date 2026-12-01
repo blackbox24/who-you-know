@@ -17,12 +17,17 @@ class ProjectForm(StyledMixin, forms.ModelForm):
 
 class MilestoneForm(StyledMixin, forms.ModelForm):
     # Users type cedis; we store pesewas.
-    amount_major = forms.DecimalField(label="Amount", min_value=Decimal("1.00"), decimal_places=2, max_digits=12)
+    amount_major = forms.DecimalField(
+        label="Amount", min_value=Decimal("1.00"), decimal_places=2, max_digits=12
+    )
 
     class Meta:
         model = Milestone
         fields = ("title", "description", "due_date")
-        widgets = {"description": forms.Textarea(attrs={"rows": 2}), "due_date": forms.DateInput(attrs={"type": "date"})}
+        widgets = {
+            "description": forms.Textarea(attrs={"rows": 2}),
+            "due_date": forms.DateInput(attrs={"type": "date"}),
+        }
 
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
@@ -43,5 +48,8 @@ class SubmitWorkForm(StyledMixin, forms.ModelForm):
     class Meta:
         model = Milestone
         fields = ("submission_note", "submission_link")
-        labels = {"submission_note": "What did you deliver?", "submission_link": "Link to the work (optional)"}
+        labels = {
+            "submission_note": "What did you deliver?",
+            "submission_link": "Link to the work (optional)",
+        }
         widgets = {"submission_note": forms.Textarea(attrs={"rows": 3})}

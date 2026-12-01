@@ -17,18 +17,28 @@ def dashboard(request):
     u = request.user
     projects = Project.objects.filter(Q(client=u) | Q(freelancer=u)).prefetch_related("milestones")
     milestones = Milestone.objects.filter(project__in=projects)
-    in_escrow = LedgerEntry.objects.filter(milestone__in=milestones).aggregate(t=Sum("amount"))["t"] or 0
+    in_escrow = (
+        LedgerEntry.objects.filter(milestone__in=milestones).aggregate(t=Sum("amount"))["t"] or 0
+    )
     paid_out = (
-        Transaction.objects.filter(milestone__in=milestones, kind="payout", status="success")
-        .aggregate(t=Sum("amount"))["t"] or 0
+        Transaction.objects.filter(
+            milestone__in=milestones, kind="payout", status="success"
+        ).aggregate(t=Sum("amount"))["t"]
+        or 0
     )
     needs_action = milestones.filter(
         status=Milestone.Status.SUBMITTED if u.is_client else Milestone.Status.FUNDED
     )
-    return render(request, "core/dashboard.html", {
-        "projects": projects,
-        "in_escrow": in_escrow / 100,
-        "paid_out": paid_out / 100,
-        "needs_action": needs_action,
-        "transactions": Transaction.objects.filter(milestone__in=milestones).select_related("milestone")[:10],
-    })
+    return render(
+        request,
+        "core/dashboard.html",
+        {
+            "projects": projects,
+            "in_escrow": in_escrow / 100,
+            "paid_out": paid_out / 100,
+            "needs_action": needs_action,
+            "transactions": Transaction.objects.filter(milestone__in=milestones).select_related(
+                "milestone"
+            )[:10],
+        },
+    )

@@ -2,6 +2,7 @@
 
 Docs: https://paystack.com/docs/api/
 """
+
 import hashlib
 import hmac
 import logging
@@ -21,9 +22,14 @@ class PaystackError(Exception):
 def _request(method, path, **kwargs):
     if not settings.PAYSTACK_SECRET_KEY:
         raise PaystackError("PAYSTACK_SECRET_KEY is not set")
-    headers = {"Authorization": f"Bearer {settings.PAYSTACK_SECRET_KEY}", "Content-Type": "application/json"}
+    headers = {
+        "Authorization": f"Bearer {settings.PAYSTACK_SECRET_KEY}",
+        "Content-Type": "application/json",
+    }
     try:
-        r = requests.request(method, f"{settings.PAYSTACK_BASE_URL}{path}", headers=headers, timeout=20, **kwargs)
+        r = requests.request(
+            method, f"{settings.PAYSTACK_BASE_URL}{path}", headers=headers, timeout=20, **kwargs
+        )
         body = r.json()
     except (requests.RequestException, ValueError) as exc:
         raise PaystackError(f"Paystack request failed: {exc}") from exc
@@ -35,10 +41,18 @@ def _request(method, path, **kwargs):
 
 # --- Accepting payments ----------------------------------------------------
 def initialize_transaction(*, email, amount, reference, currency, callback_url, metadata=None):
-    return _request("POST", "/transaction/initialize", json={
-        "email": email, "amount": amount, "reference": reference, "currency": currency,
-        "callback_url": callback_url, "metadata": metadata or {},
-    })
+    return _request(
+        "POST",
+        "/transaction/initialize",
+        json={
+            "email": email,
+            "amount": amount,
+            "reference": reference,
+            "currency": currency,
+            "callback_url": callback_url,
+            "metadata": metadata or {},
+        },
+    )
 
 
 def verify_transaction(reference):
@@ -54,22 +68,40 @@ def list_banks(currency, kind=None):
 
 
 def resolve_account(account_number, bank_code):
-    return _request("GET", "/bank/resolve", params={"account_number": account_number, "bank_code": bank_code})
+    return _request(
+        "GET", "/bank/resolve", params={"account_number": account_number, "bank_code": bank_code}
+    )
 
 
 def create_recipient(*, kind, name, account_number, bank_code, currency):
-    return _request("POST", "/transferrecipient", json={
-        "type": kind, "name": name, "account_number": account_number, "bank_code": bank_code, "currency": currency,
-    })
+    return _request(
+        "POST",
+        "/transferrecipient",
+        json={
+            "type": kind,
+            "name": name,
+            "account_number": account_number,
+            "bank_code": bank_code,
+            "currency": currency,
+        },
+    )
 
 
 def initiate_transfer(*, amount, recipient_code, reference, reason, currency):
     # `reference` makes the call idempotent: retrying with the same reference
     # will not send money twice.
-    return _request("POST", "/transfer", json={
-        "source": "balance", "amount": amount, "recipient": recipient_code,
-        "reference": reference, "reason": reason, "currency": currency,
-    })
+    return _request(
+        "POST",
+        "/transfer",
+        json={
+            "source": "balance",
+            "amount": amount,
+            "recipient": recipient_code,
+            "reference": reference,
+            "reason": reason,
+            "currency": currency,
+        },
+    )
 
 
 def create_refund(*, transaction_reference, amount=None):

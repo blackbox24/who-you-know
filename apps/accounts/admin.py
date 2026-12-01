@@ -13,4 +13,11 @@ class VaultUserAdmin(UserAdmin):
 
 @admin.register(PayoutAccount)
 class PayoutAccountAdmin(admin.ModelAdmin):
-    list_display = ("user", "kind", "bank_name", "account_name", "paystack_recipient_code", "is_default")
+    list_display = (
+        "user",
+        "kind",
+        "bank_name",
+        "account_name",
+        "paystack_recipient_code",
+        "is_default",
+    )

@@ -17,9 +17,15 @@ class Project(models.Model):
         COMPLETED = "completed", "Completed"
         CANCELLED = "cancelled", "Cancelled"
 
-    client = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="client_projects")
+    client = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="client_projects"
+    )
     freelancer = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="freelancer_projects", null=True, blank=True
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="freelancer_projects",
+        null=True,
+        blank=True,
     )
     title = models.CharField(max_length=200)
     description = models.TextField(blank=True)
@@ -63,7 +69,11 @@ class Milestone(models.Model):
     TRANSITIONS = {
         Status.PENDING_FUNDING: {Status.FUNDED},
         Status.FUNDED: {Status.SUBMITTED, Status.DISPUTED, Status.REFUNDED},
-        Status.SUBMITTED: {Status.APPROVED, Status.FUNDED, Status.DISPUTED},  # FUNDED = changes requested
+        Status.SUBMITTED: {
+            Status.APPROVED,
+            Status.FUNDED,
+            Status.DISPUTED,
+        },  # FUNDED = changes requested
         Status.APPROVED: {Status.RELEASING},
         Status.RELEASING: {Status.RELEASED, Status.APPROVED},  # back to APPROVED if transfer fails
         Status.DISPUTED: {Status.APPROVED, Status.REFUNDED, Status.FUNDED},
@@ -77,7 +87,9 @@ class Milestone(models.Model):
     description = models.TextField(blank=True)
     amount = models.PositiveBigIntegerField(help_text="Minor units, e.g. pesewas")
     due_date = models.DateField(null=True, blank=True)
-    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING_FUNDING, db_index=True)
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.PENDING_FUNDING, db_index=True
+    )
     submission_note = models.TextField(blank=True)
     submission_link = models.URLField(blank=True)
     review_note = models.TextField(blank=True)
@@ -110,7 +122,9 @@ class ActivityLog(models.Model):
     """Append-only audit trail of every state change on a milestone."""
 
     milestone = models.ForeignKey(Milestone, on_delete=models.CASCADE, related_name="activity")
-    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True
+    )
     from_status = models.CharField(max_length=20, blank=True)
     to_status = models.CharField(max_length=20)
     note = models.TextField(blank=True)

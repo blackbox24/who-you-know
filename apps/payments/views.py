@@ -29,7 +29,9 @@ def payment_callback(request):
     try:
         txn = services.confirm_funding(ref)
     except paystack.PaystackError:
-        messages.warning(request, "Payment received — confirming with Paystack. Refresh in a moment.")
+        messages.warning(
+            request, "Payment received — confirming with Paystack. Refresh in a moment."
+        )
         return redirect(txn.milestone.project)
     if txn.status == Transaction.Status.SUCCESS:
         messages.success(request, "Milestone funded. The money is now held in escrow.")

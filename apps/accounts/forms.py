@@ -35,4 +35,6 @@ class PayoutAccountForm(StyledMixin, forms.ModelForm):
         model = PayoutAccount
         fields = ("kind", "bank_code", "account_number", "account_name")
         labels = {"bank_code": "Network / bank code", "account_number": "Phone or account number"}
-        help_texts = {"bank_code": "MoMo: MTN, VOD or ATL. Banks: the code from Paystack's bank list."}
+        help_texts = {
+            "bank_code": "MoMo: MTN, VOD or ATL. Banks: the code from Paystack's bank list."
+        }

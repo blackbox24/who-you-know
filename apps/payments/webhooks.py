@@ -5,6 +5,7 @@
 3. Dispatch to the money services, which are idempotent themselves.
 4. Always answer 200 quickly once the event is stored.
 """
+
 import json
 import logging
 
@@ -37,13 +38,15 @@ def handle_event(event, data):
     elif event == "transfer.reversed":
         services.fail_payout(ref, data, reversed_=True)
     elif event == "refund.processed":
-        txn = Transaction.objects.filter(kind=Transaction.Kind.REFUND, paystack_id=str(data.get("id", ""))).first()
+        txn = Transaction.objects.filter(
+            kind=Transaction.Kind.REFUND, paystack_id=str(data.get("id", ""))
+        ).first()
         if txn:
             services.complete_refund(txn.reference, data)
     elif event == "refund.failed":
-        Transaction.objects.filter(kind=Transaction.Kind.REFUND, paystack_id=str(data.get("id", ""))).update(
-            status=Transaction.Status.FAILED, gateway_response=data
-        )
+        Transaction.objects.filter(
+            kind=Transaction.Kind.REFUND, paystack_id=str(data.get("id", ""))
+        ).update(status=Transaction.Status.FAILED, gateway_response=data)
 
 
 @csrf_exempt
@@ -59,7 +62,9 @@ def paystack_webhook(request):
 
     try:
         with transaction.atomic():
-            record = WebhookEvent.objects.create(event=event, dedupe_key=_dedupe_key(event, data), payload=payload)
+            record = WebhookEvent.objects.create(
+                event=event, dedupe_key=_dedupe_key(event, data), payload=payload
+            )
     except IntegrityError:
         return HttpResponse("duplicate")  # already handled
 

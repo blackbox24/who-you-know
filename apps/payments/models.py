@@ -21,15 +21,21 @@ class Transaction(models.Model):
         FAILED = "failed", "Failed"
         REVERSED = "reversed", "Reversed"
 
-    milestone = models.ForeignKey("projects.Milestone", on_delete=models.PROTECT, related_name="transactions")
+    milestone = models.ForeignKey(
+        "projects.Milestone", on_delete=models.PROTECT, related_name="transactions"
+    )
     kind = models.CharField(max_length=10, choices=Kind.choices)
-    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True)
+    status = models.CharField(
+        max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True
+    )
     # Our reference — also used as Paystack's idempotency key for transfers.
     reference = models.CharField(max_length=64, unique=True)
     amount = models.PositiveBigIntegerField(help_text="Minor units")
     currency = models.CharField(max_length=3, default="GHS")
     paystack_id = models.CharField(max_length=50, blank=True)
-    paystack_code = models.CharField(max_length=50, blank=True, help_text="transfer_code / access_code")
+    paystack_code = models.CharField(
+        max_length=50, blank=True, help_text="transfer_code / access_code"
+    )
     fees = models.PositiveBigIntegerField(default=0)
     simulated = models.BooleanField(default=False)
     gateway_response = models.JSONField(default=dict, blank=True)
@@ -55,8 +61,12 @@ class LedgerEntry(models.Model):
         PAYOUT = "payout", "Released to freelancer"
         REFUND = "refund", "Refunded to client"
 
-    milestone = models.ForeignKey("projects.Milestone", on_delete=models.PROTECT, related_name="ledger_entries")
-    transaction = models.OneToOneField(Transaction, on_delete=models.PROTECT, related_name="ledger_entry")
+    milestone = models.ForeignKey(
+        "projects.Milestone", on_delete=models.PROTECT, related_name="ledger_entries"
+    )
+    transaction = models.OneToOneField(
+        Transaction, on_delete=models.PROTECT, related_name="ledger_entry"
+    )
     entry_type = models.CharField(max_length=20, choices=EntryType.choices)
     amount = models.BigIntegerField(help_text="Signed, minor units")
     created_at = models.DateTimeField(auto_now_add=True)

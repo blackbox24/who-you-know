@@ -8,7 +8,7 @@ from django.views.decorators.http import require_POST
 
 from apps.payments.services import refund_milestone, release_milestone
 from apps.projects.models import Milestone
-from apps.projects.services import InvalidTransition, transition
+from apps.projects.services import InvalidTransitionError, transition
 
 from .models import Dispute
 
@@ -25,10 +25,15 @@ def raise_dispute(request, pk):
         return redirect(m.project)
     try:
         with transaction.atomic():
-            transition(m.pk, Milestone.Status.DISPUTED, actor=request.user, note="Dispute raised — funds frozen")
+            transition(
+                m.pk,
+                Milestone.Status.DISPUTED,
+                actor=request.user,
+                note="Dispute raised — funds frozen",
+            )
             Dispute.objects.create(milestone=m, raised_by=request.user, reason=reason)
         messages.warning(request, "Dispute opened. Funds are frozen until it's resolved.")
-    except InvalidTransition as exc:
+    except InvalidTransitionError as exc:
         messages.error(request, str(exc))
     return redirect(m.project)
 
@@ -42,7 +47,12 @@ def resolve_dispute(request, pk, outcome):
     d = get_object_or_404(Dispute, pk=pk, status=Dispute.Status.OPEN)
     note = request.POST.get("note", "")
     if outcome == "release":
-        transition(d.milestone_id, Milestone.Status.APPROVED, actor=request.user, note=f"Dispute resolved: {note}")
+        transition(
+            d.milestone_id,
+            Milestone.Status.APPROVED,
+            actor=request.user,
+            note=f"Dispute resolved: {note}",
+        )
         release_milestone(d.milestone_id, actor=request.user)
         d.status = Dispute.Status.RESOLVED_RELEASE
     elif outcome == "refund":

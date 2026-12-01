@@ -1,20 +1,18 @@
 """VaultPay settings — everything sensitive comes from the environment."""
-import os
+
 from pathlib import Path
 
 import dj_database_url
+from decouple import Csv, config
+from django.core.management.utils import get_random_secret_key
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-def env_bool(name, default=False):
-    return os.environ.get(name, str(default)).lower() in {"1", "true", "yes", "on"}
-
-
-SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-insecure-change-me")
-DEBUG = env_bool("DJANGO_DEBUG", True)
-ALLOWED_HOSTS = [h for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h]
-CSRF_TRUSTED_ORIGINS = [o for o in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if o]
+SECRET_KEY = config("DJANGO_SECRET_KEY", default=get_random_secret_key())
+DEBUG = config("DJANGO_DEBUG", default=True, cast=bool)
+ALLOWED_HOSTS = config("DJANGO_ALLOWED_HOSTS", default="localhost,127.0.0.1", cast=Csv())
+CSRF_TRUSTED_ORIGINS = config("DJANGO_CSRF_TRUSTED_ORIGINS", default="", cast=Csv())
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -60,9 +58,11 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 
 # Postgres in production via DATABASE_URL; SQLite locally.
+DATABASE_URL = config("DATABASE_URL", default="")
 DATABASES = {
     "default": dj_database_url.config(
-        default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}", conn_max_age=600
+        default=DATABASE_URL or f"sqlite:///{BASE_DIR / 'db.sqlite3'}", # pyright: ignore[reportArgumentType]
+        conn_max_age=600,
     )
 }
 
@@ -90,21 +90,21 @@ STORAGES = {
 }
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-EMAIL_BACKEND = os.environ.get("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
-DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "VaultPay <no-reply@vaultpay.local>")
+EMAIL_BACKEND = config("EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend")
+DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="VaultPay <no-reply@vaultpay.local>")
 
 # --- Paystack -------------------------------------------------------------
-PAYSTACK_SECRET_KEY = os.environ.get("PAYSTACK_SECRET_KEY", "")
-PAYSTACK_PUBLIC_KEY = os.environ.get("PAYSTACK_PUBLIC_KEY", "")
+PAYSTACK_SECRET_KEY = config("PAYSTACK_SECRET_KEY", default="")
+PAYSTACK_PUBLIC_KEY = config("PAYSTACK_PUBLIC_KEY", default="")
 PAYSTACK_BASE_URL = "https://api.paystack.co"
 # GHS for a Ghana Paystack business, NGN for Nigeria. Amounts are stored in
 # the minor unit (pesewas / kobo) as integers — never floats.
-VAULTPAY_CURRENCY = os.environ.get("VAULTPAY_CURRENCY", "GHS")
+VAULTPAY_CURRENCY = config("VAULTPAY_CURRENCY", default="GHS")
 # "paystack" = real Transfers API (needs a Registered Business + OTP disabled).
 # "simulated" = mark payouts as sent without calling Paystack, for demos on a
 # Starter Business. The UI labels simulated payouts clearly.
-PAYOUT_MODE = os.environ.get("PAYOUT_MODE", "simulated")
-SITE_URL = os.environ.get("SITE_URL", "http://localhost:8000")
+PAYOUT_MODE = config("PAYOUT_MODE", default="simulated")
+SITE_URL = config("SITE_URL", default="http://localhost:8000")
 
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

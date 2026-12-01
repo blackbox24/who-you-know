@@ -10,7 +10,7 @@ from apps.accounts.models import PayoutAccount, User
 from apps.payments import services
 from apps.payments.models import LedgerEntry, Transaction, WebhookEvent
 from apps.projects.models import Milestone, Project
-from apps.projects.services import InvalidTransition, transition
+from apps.projects.services import InvalidTransitionError, transition
 
 SECRET = "sk_test_unit"
 S = Milestone.Status
@@ -20,31 +20,59 @@ def sign(body):
     return hmac.new(SECRET.encode(), body, hashlib.sha512).hexdigest()
 
 
-@override_settings(PAYSTACK_SECRET_KEY=SECRET, PAYOUT_MODE="simulated", SITE_URL="http://testserver")
+@override_settings(
+    PAYSTACK_SECRET_KEY=SECRET, PAYOUT_MODE="simulated", SITE_URL="http://testserver"
+)
 class EscrowFlowTests(TestCase):
     def setUp(self):
         self.client_user = User.objects.create_user("ama", "ama@x.com", "pw12345!x", role="client")
         self.free = User.objects.create_user("kofi", "kofi@x.com", "pw12345!x", role="freelancer")
-        PayoutAccount.objects.create(user=self.free, kind="mobile_money", bank_code="MTN",
-                                     account_number="0551234987", account_name="Kofi Mensah")
-        self.project = Project.objects.create(client=self.client_user, freelancer=self.free, title="Website")
+        PayoutAccount.objects.create(
+            user=self.free,
+            kind="mobile_money",
+            bank_code="MTN",
+            account_number="0551234987",
+            account_name="Kofi Mensah",
+        )
+        self.project = Project.objects.create(
+            client=self.client_user, freelancer=self.free, title="Website"
+        )
         self.m = Milestone.objects.create(project=self.project, title="Design", amount=50000)
 
     def _fund(self):
-        with mock.patch("apps.payments.paystack.initialize_transaction",
-                        return_value={"authorization_url": "https://checkout.paystack.com/x", "access_code": "ac"}):
+        with mock.patch(
+            "apps.payments.paystack.initialize_transaction",
+            return_value={
+                "authorization_url": "https://checkout.paystack.com/x",
+                "access_code": "ac",
+            },
+        ):
             services.start_funding(self.m, self.client_user)
         return Transaction.objects.get(kind="funding")
 
     def _webhook(self, payload):
         body = json.dumps(payload).encode()
-        return self.client.post(reverse("payments:webhook"), body, content_type="application/json",
-                                HTTP_X_PAYSTACK_SIGNATURE=sign(body))
+        return self.client.post(
+            reverse("payments:webhook"),
+            body,
+            content_type="application/json",
+            HTTP_X_PAYSTACK_SIGNATURE=sign(body),
+        )
 
     def test_full_flow_fund_submit_approve_release(self):
         txn = self._fund()
-        r = self._webhook({"event": "charge.success", "data": {"id": 1, "reference": txn.reference,
-                           "status": "success", "amount": 50000, "currency": "GHS"}})
+        r = self._webhook(
+            {
+                "event": "charge.success",
+                "data": {
+                    "id": 1,
+                    "reference": txn.reference,
+                    "status": "success",
+                    "amount": 50000,
+                    "currency": "GHS",
+                },
+            }
+        )
         self.assertEqual(r.status_code, 200)
         self.m.refresh_from_db()
         self.assertEqual(self.m.status, S.FUNDED)
@@ -61,8 +89,16 @@ class EscrowFlowTests(TestCase):
 
     def test_duplicate_webhook_credits_escrow_once(self):
         txn = self._fund()
-        payload = {"event": "charge.success", "data": {"id": 9, "reference": txn.reference,
-                   "status": "success", "amount": 50000, "currency": "GHS"}}
+        payload = {
+            "event": "charge.success",
+            "data": {
+                "id": 9,
+                "reference": txn.reference,
+                "status": "success",
+                "amount": 50000,
+                "currency": "GHS",
+            },
+        }
         self._webhook(payload)
         self._webhook(payload)
         services.confirm_funding(txn.reference, payload["data"])  # callback racing the webhook
@@ -70,39 +106,56 @@ class EscrowFlowTests(TestCase):
         self.assertEqual(WebhookEvent.objects.count(), 1)
 
     def test_bad_signature_rejected(self):
-        r = self.client.post(reverse("payments:webhook"), b'{"event":"charge.success","data":{}}',
-                             content_type="application/json", HTTP_X_PAYSTACK_SIGNATURE="nope")
+        r = self.client.post(
+            reverse("payments:webhook"),
+            b'{"event":"charge.success","data":{}}',
+            content_type="application/json",
+            HTTP_X_PAYSTACK_SIGNATURE="nope",
+        )
         self.assertEqual(r.status_code, 403)
         self.assertEqual(WebhookEvent.objects.count(), 0)
 
     def test_underpayment_does_not_fund(self):
         txn = self._fund()
-        services.confirm_funding(txn.reference, {"status": "success", "amount": 100, "currency": "GHS"})
+        services.confirm_funding(
+            txn.reference, {"status": "success", "amount": 100, "currency": "GHS"}
+        )
         self.m.refresh_from_db()
         self.assertEqual(self.m.status, S.PENDING_FUNDING)
         self.assertEqual(LedgerEntry.objects.count(), 0)
 
     def test_cannot_skip_states(self):
-        with self.assertRaises(InvalidTransition):
+        with self.assertRaises(InvalidTransitionError):
             transition(self.m.pk, S.RELEASED)
 
     @override_settings(PAYOUT_MODE="paystack")
     def test_failed_transfer_returns_to_approved(self):
         txn = self._fund()
-        services.confirm_funding(txn.reference, {"status": "success", "amount": 50000, "currency": "GHS"})
+        services.confirm_funding(
+            txn.reference, {"status": "success", "amount": 50000, "currency": "GHS"}
+        )
         transition(self.m.pk, S.SUBMITTED)
         transition(self.m.pk, S.APPROVED)
-        with mock.patch("apps.payments.paystack.initiate_transfer",
-                        return_value={"transfer_code": "TRF_1", "id": 5, "status": "pending"}):
+        with mock.patch(
+            "apps.payments.paystack.initiate_transfer",
+            return_value={"transfer_code": "TRF_1", "id": 5, "status": "pending"},
+        ):
             payout = services.release_milestone(self.m.pk)
-        self._webhook({"event": "transfer.failed", "data": {"id": 5, "reference": payout.reference, "status": "failed"}})
+        self._webhook(
+            {
+                "event": "transfer.failed",
+                "data": {"id": 5, "reference": payout.reference, "status": "failed"},
+            }
+        )
         self.m.refresh_from_db()
         self.assertEqual(self.m.status, S.APPROVED)
         self.assertEqual(self.m.escrow_balance, 50000)  # money still held, retry possible
 
     def test_dispute_then_refund(self):
         txn = self._fund()
-        services.confirm_funding(txn.reference, {"status": "success", "amount": 50000, "currency": "GHS"})
+        services.confirm_funding(
+            txn.reference, {"status": "success", "amount": 50000, "currency": "GHS"}
+        )
         self.client.force_login(self.client_user)
         self.client.post(reverse("disputes:raise", args=[self.m.pk]), {"reason": "Not delivered"})
         self.m.refresh_from_db()

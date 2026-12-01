@@ -47,7 +47,9 @@ class PayoutAccount(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=["user"], condition=models.Q(is_default=True), name="one_default_payout_account"
+                fields=["user"],
+                condition=models.Q(is_default=True),
+                name="one_default_payout_account",
             )
         ]
 

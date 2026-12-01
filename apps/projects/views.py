@@ -11,7 +11,7 @@ from apps.payments.services import release_milestone
 
 from .forms import MilestoneFormSet, ProjectForm, SubmitWorkForm
 from .models import Milestone, Project
-from .services import InvalidTransition, transition
+from .services import InvalidTransitionError, transition
 
 S = Milestone.Status
 
@@ -46,12 +46,16 @@ def project_detail(request, pk):
     project = get_object_or_404(Project.objects.select_related("client", "freelancer"), pk=pk)
     if not project.is_party(request.user):
         raise PermissionDenied
-    return render(request, "projects/detail.html", {
-        "project": project,
-        "milestones": project.milestones.prefetch_related("activity", "transactions"),
-        "invite_url": request.build_absolute_uri(f"/projects/join/{project.invite_code}/"),
-        "payout_mode": settings.PAYOUT_MODE,
-    })
+    return render(
+        request,
+        "projects/detail.html",
+        {
+            "project": project,
+            "milestones": project.milestones.prefetch_related("activity", "transactions"),
+            "invite_url": request.build_absolute_uri(f"/projects/join/{project.invite_code}/"),
+            "payout_mode": settings.PAYOUT_MODE,
+        },
+    )
 
 
 @login_required
@@ -73,9 +77,15 @@ def project_join(request, code):
 def _card(request, m):
     """Re-render one milestone card (HTMX swap target)."""
     m.refresh_from_db()
-    return render(request, "partials/milestone_card.html", {
-        "m": m, "project": m.project, "payout_mode": settings.PAYOUT_MODE,
-    })
+    return render(
+        request,
+        "partials/milestone_card.html",
+        {
+            "m": m,
+            "project": m.project,
+            "payout_mode": settings.PAYOUT_MODE,
+        },
+    )
 
 
 @login_required
@@ -86,10 +96,15 @@ def milestone_submit(request, pk):
     form = SubmitWorkForm(request.POST or None, instance=m)
     if request.method == "POST" and form.is_valid():
         try:
-            transition(m.pk, S.SUBMITTED, actor=request.user, note="Work submitted",
-                       submission_note=form.cleaned_data["submission_note"],
-                       submission_link=form.cleaned_data["submission_link"])
-        except InvalidTransition as exc:
+            transition(
+                m.pk,
+                S.SUBMITTED,
+                actor=request.user,
+                note="Work submitted",
+                submission_note=form.cleaned_data["submission_note"],
+                submission_link=form.cleaned_data["submission_link"],
+            )
+        except InvalidTransitionError as exc:
             messages.error(request, str(exc))
         return _card(request, m)
     return render(request, "partials/submit_form.html", {"m": m, "form": form})
@@ -106,10 +121,15 @@ def milestone_review(request, pk, decision):
             transition(m.pk, S.APPROVED, actor=request.user, note="Approved by client")
             release_milestone(m.pk, actor=request.user)
         elif decision == "changes":
-            transition(m.pk, S.FUNDED, actor=request.user, note="Changes requested",
-                       review_note=request.POST.get("review_note", ""))
+            transition(
+                m.pk,
+                S.FUNDED,
+                actor=request.user,
+                note="Changes requested",
+                review_note=request.POST.get("review_note", ""),
+            )
         elif decision == "retry":
             release_milestone(m.pk, actor=request.user)
-    except (InvalidTransition, ValueError, paystack.PaystackError) as exc:
+    except (InvalidTransitionError, ValueError, paystack.PaystackError) as exc:
         messages.error(request, f"Could not complete that: {exc}")
     return _card(request, m)

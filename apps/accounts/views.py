@@ -31,12 +31,17 @@ def payout_account(request):
         if settings.PAYOUT_MODE == "paystack":
             try:
                 data = paystack.create_recipient(
-                    kind=acct.kind, name=acct.account_name, account_number=acct.account_number,
-                    bank_code=acct.bank_code, currency=acct.currency,
+                    kind=acct.kind,
+                    name=acct.account_name,
+                    account_number=acct.account_number,
+                    bank_code=acct.bank_code,
+                    currency=acct.currency,
                 )
             except paystack.PaystackError as exc:
                 form.add_error(None, f"Paystack could not verify this account: {exc}")
-                return render(request, "accounts/payout_account.html", {"form": form, "current": current})
+                return render(
+                    request, "accounts/payout_account.html", {"form": form, "current": current}
+                )
             acct.paystack_recipient_code = data["recipient_code"]
         request.user.payout_accounts.update(is_default=False)
         acct.is_default = True
