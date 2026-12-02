@@ -25,12 +25,32 @@
         {% if app_notifications %}
           <ul class="max-h-96 divide-y divide-slate-100 overflow-y-auto">
             {% for notification in app_notifications %}
-              <li>
-                <a href="{{ notification.url }}" class="block px-4 py-3 transition hover:bg-emerald-50">
-                  <span class="block text-sm font-semibold text-slate-900">{{ notification.title }}</span>
-                  <span class="mt-1 block text-xs leading-5 text-slate-600">{{ notification.description }}</span>
-                  <span class="mt-1 block text-[11px] text-slate-400">{{ notification.created_at|timesince }} ago</span>
-                </a>
+              <li class="{% if notification.is_read %}bg-white{% else %}bg-emerald-50/70{% endif %} transition-colors">
+                <div class="flex items-start">
+                  <form method="post" action="{% url 'notification_mark' %}" class="min-w-0 flex-1">
+                    {% csrf_token %}
+                    <input type="hidden" name="notification_key" value="{{ notification.key }}">
+                    <input type="hidden" name="action" value="open">
+                    <button type="submit" class="flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-emerald-50">
+                      <span aria-hidden="true" class="mt-1.5 h-2 w-2 shrink-0 rounded-full {% if notification.is_read %}border border-slate-300 bg-white{% else %}bg-emerald-600{% endif %}"></span>
+                      <span class="min-w-0">
+                        <span class="block text-sm {% if notification.is_read %}font-medium text-slate-700{% else %}font-bold text-slate-900{% endif %}">{{ notification.title }}</span>
+                        <span class="mt-1 block text-xs leading-5 text-slate-600">{{ notification.description }}</span>
+                        <span class="mt-1 block text-[11px] text-slate-400">{{ notification.created_at|timesince }} ago</span>
+                      </span>
+                    </button>
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                  </form>
+                  <form method="post" action="{% url 'notification_mark' %}" class="shrink-0 px-3 py-3">
+                    {% csrf_token %}
+                    <input type="hidden" name="notification_key" value="{{ notification.key }}">
+                    <input type="hidden" name="action" value="{% if notification.is_read %}unread{% else %}read{% endif %}">
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button type="submit" class="rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-500 transition hover:bg-white hover:text-emerald-800" aria-label="{% if notification.is_read %}Mark notification as unread{% else %}Mark notification as read{% endif %}">
+                      {% if notification.is_read %}Mark unread{% else %}Mark read{% endif %}
+                    </button>
+                  </form>
+                </div>
               </li>
             {% endfor %}
           </ul>

@@ -3,6 +3,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import PayoutAccount, User
+from apps.core.models import AppNotificationRead
 from apps.payments.models import Transaction
 from apps.projects.models import Milestone, Project
 
@@ -102,6 +103,48 @@ class DashboardShellTests(TestCase):
         self.assertContains(response, 'aria-label="Notifications (1)"')
         self.assertContains(response, "Review submitted work")
         self.assertContains(response, self.project.get_absolute_url())
+        self.assertContains(response, 'class="bg-emerald-50/70 transition-colors"')
+
+    def test_opening_notification_marks_it_read_and_user_can_mark_it_unread(self):
+        self.milestone.status = Milestone.Status.SUBMITTED
+        self.milestone.submitted_at = timezone.now()
+        self.milestone.save(update_fields=["status", "submitted_at"])
+        notification = self.client.get(reverse("dashboard")).context["app_notifications"][0]
+
+        response = self.client.post(
+            reverse("notification_mark"),
+            {"notification_key": notification["key"], "action": "open"},
+        )
+
+        self.assertRedirects(
+            response,
+            self.project.get_absolute_url(),
+            fetch_redirect_response=False,
+        )
+        self.assertTrue(
+            AppNotificationRead.objects.filter(
+                user=self.client_user,
+                notification_key=notification["key"],
+            ).exists()
+        )
+        read_response = self.client.get(reverse("dashboard"))
+        self.assertTrue(read_response.context["app_notifications"][0]["is_read"])
+        self.assertContains(read_response, 'class="bg-white transition-colors"')
+        self.assertContains(read_response, "Mark unread")
+
+        response = self.client.post(
+            reverse("notification_mark"),
+            {
+                "notification_key": notification["key"],
+                "action": "unread",
+                "next": reverse("dashboard"),
+            },
+        )
+
+        self.assertRedirects(response, reverse("dashboard"))
+        unread_response = self.client.get(reverse("dashboard"))
+        self.assertFalse(unread_response.context["app_notifications"][0]["is_read"])
+        self.assertContains(unread_response, 'class="bg-emerald-50/70 transition-colors"')
 
     def test_transactions_page_shows_only_transactions_for_the_signed_in_users_projects(self):
         Transaction.objects.create(
@@ -142,3 +185,15 @@ class DashboardShellTests(TestCase):
         self.assertContains(response, reverse("transactions"))
         self.assertContains(response, 'id="recent-transactions-table"')
         self.assertContains(response, "vendor/dataTables.min.js")
+
+    @override_settings(CLIENT_FEE_SCHEDULE={"GHS": (100, 25, 0)})
+    def test_sidebar_marks_project_section_and_create_page_as_current(self):
+        project_response = self.client.get(self.project.get_absolute_url())
+        self.assertContains(project_response, 'href="/projects/"')
+        self.assertContains(project_response, 'aria-current="page"')
+        self.assertContains(project_response, "bg-emerald-50 text-emerald-800")
+
+        create_response = self.client.get(reverse("projects:create"))
+        self.assertContains(create_response, 'href="/projects/new/"')
+        self.assertContains(create_response, 'aria-current="page"')
+        self.assertContains(create_response, "bg-emerald-50 text-emerald-800")

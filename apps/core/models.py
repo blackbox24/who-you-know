@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
@@ -27,3 +28,24 @@ class EmailOutbox(models.Model):
 
     def __str__(self):
         return f"{self.kind} to {self.recipient} ({self.status})"
+
+
+class AppNotificationRead(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="app_notification_reads",
+    )
+    notification_key = models.CharField(max_length=180)
+    read_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "notification_key"],
+                name="unique_user_app_notification_read",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.user} read {self.notification_key}"

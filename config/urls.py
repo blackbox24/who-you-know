@@ -9,6 +9,7 @@ urlpatterns = [
     path("", core_views.home, name="home"),
     path("dashboard/", core_views.dashboard, name="dashboard"),
     path("transactions/", core_views.transactions, name="transactions"),
+    path("notifications/mark/", core_views.notification_mark, name="notification_mark"),
     path("payout-account/", account_views.payout_account, name="payout_account"),
     path("projects/", include("apps.projects.urls")),
     path("payments/", include("apps.payments.urls")),
