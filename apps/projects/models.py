@@ -102,6 +102,12 @@ class Milestone(models.Model):
 
     class Meta:
         ordering = ["project", "order"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(amount__gt=0),
+                name="milestone_amount_positive",
+            )
+        ]
 
     def __str__(self):
         return f"{self.project} · {self.title}"

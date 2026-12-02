@@ -3,6 +3,7 @@ import hmac
 import json
 from unittest import mock
 
+from django.db import IntegrityError, transaction
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -104,6 +105,89 @@ class EscrowFlowTests(TestCase):
         services.confirm_funding(txn.reference, payload["data"])  # callback racing the webhook
         self.assertEqual(LedgerEntry.objects.count(), 1)
         self.assertEqual(WebhookEvent.objects.count(), 1)
+
+    def test_only_one_pending_funding_attempt_per_milestone(self):
+        self._fund()
+        with (
+            mock.patch("apps.payments.paystack.initialize_transaction") as initialize,
+            self.assertRaisesMessage(ValueError, "funding attempt is already in progress"),
+        ):
+            services.start_funding(self.m, self.client_user)
+        initialize.assert_not_called()
+        self.assertEqual(Transaction.objects.filter(kind=Transaction.Kind.FUNDING).count(), 1)
+
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Transaction.objects.create(
+                milestone=self.m,
+                kind=Transaction.Kind.FUNDING,
+                reference="duplicate-pending-funding",
+                amount=self.m.amount,
+            )
+
+    def test_failed_checkout_initialization_allows_funding_retry(self):
+        with (
+            mock.patch(
+                "apps.payments.paystack.initialize_transaction",
+                side_effect=services.paystack.PaystackError("Paystack unavailable"),
+            ),
+            self.assertRaises(services.paystack.PaystackError),
+        ):
+            services.start_funding(self.m, self.client_user)
+
+        failed_txn = Transaction.objects.get(kind=Transaction.Kind.FUNDING)
+        self.assertEqual(failed_txn.status, Transaction.Status.FAILED)
+        self.assertEqual(failed_txn.gateway_response, {"error": "Paystack unavailable"})
+
+        with mock.patch(
+            "apps.payments.paystack.initialize_transaction",
+            return_value={
+                "authorization_url": "https://checkout.paystack.com/retry",
+                "access_code": "retry-code",
+            },
+        ):
+            url = services.start_funding(self.m, self.client_user)
+
+        self.assertEqual(url, "https://checkout.paystack.com/retry")
+        self.assertEqual(Transaction.objects.filter(kind=Transaction.Kind.FUNDING).count(), 2)
+
+    def test_database_rejects_nonpositive_money_and_invalid_ledger_signs(self):
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Milestone.objects.create(
+                project=self.project,
+                title="Zero amount",
+                amount=0,
+            )
+
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Transaction.objects.create(
+                milestone=self.m,
+                kind=Transaction.Kind.FUNDING,
+                reference="zero-amount",
+                amount=0,
+            )
+
+        for index, (entry_type, amount) in enumerate(
+            [
+                (LedgerEntry.EntryType.ESCROW_IN, -1),
+                (LedgerEntry.EntryType.PAYOUT, 1),
+                (LedgerEntry.EntryType.REFUND, 1),
+                (LedgerEntry.EntryType.ESCROW_IN, 0),
+            ]
+        ):
+            txn = Transaction.objects.create(
+                milestone=self.m,
+                kind=Transaction.Kind.FUNDING,
+                status=Transaction.Status.FAILED,
+                reference=f"invalid-ledger-{index}",
+                amount=1,
+            )
+            with self.assertRaises(IntegrityError), transaction.atomic():
+                LedgerEntry.objects.create(
+                    milestone=self.m,
+                    transaction=txn,
+                    entry_type=entry_type,
+                    amount=amount,
+                )
 
     def test_bad_signature_rejected(self):
         r = self.client.post(

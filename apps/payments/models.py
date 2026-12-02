@@ -1,6 +1,7 @@
 import uuid
 
 from django.db import models
+from django.db.models import Q
 
 
 def new_reference(prefix):
@@ -44,6 +45,14 @@ class Transaction(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(condition=Q(amount__gt=0), name="transaction_amount_positive"),
+            models.UniqueConstraint(
+                fields=["milestone"],
+                condition=Q(kind="funding", status="pending"),
+                name="one_pending_funding_per_milestone",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.kind} {self.reference} ({self.status})"
@@ -73,6 +82,15 @@ class LedgerEntry(models.Model):
 
     class Meta:
         ordering = ["created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    Q(entry_type="escrow_in", amount__gt=0)
+                    | Q(entry_type__in=["payout", "refund"], amount__lt=0)
+                ),
+                name="ledger_amount_matches_type",
+            )
+        ]
 
 
 class WebhookEvent(models.Model):

@@ -61,7 +61,7 @@ WSGI_APPLICATION = "config.wsgi.application"
 DATABASE_URL = config("DATABASE_URL", default="")
 DATABASES = {
     "default": dj_database_url.config(
-        default=DATABASE_URL or f"sqlite:///{BASE_DIR / 'db.sqlite3'}", # pyright: ignore[reportArgumentType]
+        default=DATABASE_URL or f"sqlite:///{BASE_DIR / 'db.sqlite3'}",  # pyright: ignore[reportArgumentType]
         conn_max_age=600,
     )
 }

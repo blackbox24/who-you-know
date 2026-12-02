@@ -11,6 +11,7 @@ Rules:
 import logging
 
 from django.conf import settings
+from django.db import IntegrityError
 from django.db import transaction as db_tx
 from django.urls import reverse
 
@@ -27,27 +28,44 @@ S = Milestone.Status
 # --- Funding ---------------------------------------------------------------
 def start_funding(milestone, client):
     """Create a pending funding Transaction and return Paystack's checkout URL."""
-    if milestone.status != S.PENDING_FUNDING:
-        raise ValueError("Milestone is not awaiting funding")
-    txn = Transaction.objects.create(
-        milestone=milestone,
-        kind=Transaction.Kind.FUNDING,
-        reference=new_reference("VPF"),
-        amount=milestone.amount,
-        currency=milestone.project.currency,
-    )
-    data = paystack.initialize_transaction(
-        email=client.email,
-        amount=txn.amount,
-        reference=txn.reference,
-        currency=txn.currency,
-        callback_url=settings.SITE_URL + reverse("payments:callback"),
-        metadata={
-            "milestone_id": milestone.pk,
-            "project_id": milestone.project_id,
-            "kind": "funding",
-        },
-    )
+    try:
+        with db_tx.atomic():
+            locked_milestone = Milestone.objects.select_for_update().get(pk=milestone.pk)
+            if locked_milestone.status != S.PENDING_FUNDING:
+                raise ValueError("Milestone is not awaiting funding")
+            if locked_milestone.transactions.filter(
+                kind=Transaction.Kind.FUNDING,
+                status=Transaction.Status.PENDING,
+            ).exists():
+                raise ValueError("A funding attempt is already in progress")
+            txn = Transaction.objects.create(
+                milestone=locked_milestone,
+                kind=Transaction.Kind.FUNDING,
+                reference=new_reference("VPF"),
+                amount=locked_milestone.amount,
+                currency=locked_milestone.project.currency,
+            )
+    except IntegrityError as exc:
+        raise ValueError("A funding attempt is already in progress") from exc
+
+    try:
+        data = paystack.initialize_transaction(
+            email=client.email,
+            amount=txn.amount,
+            reference=txn.reference,
+            currency=txn.currency,
+            callback_url=settings.SITE_URL + reverse("payments:callback"),
+            metadata={
+                "milestone_id": locked_milestone.pk,
+                "project_id": locked_milestone.project_id,
+                "kind": "funding",
+            },
+        )
+    except paystack.PaystackError as exc:
+        txn.status = Transaction.Status.FAILED
+        txn.gateway_response = exc.response or {"error": str(exc)}
+        txn.save(update_fields=["status", "gateway_response", "updated_at"])
+        raise
     txn.paystack_code = data.get("access_code", "")
     txn.save(update_fields=["paystack_code", "updated_at"])
     return data["authorization_url"]

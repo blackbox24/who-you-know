@@ -19,6 +19,7 @@ Events handled: `charge.success`, `transfer.success`, `transfer.failed`, `transf
 - Amounts are integers in pesewas/kobo, never floats.
 - A milestone only counts as funded after a server-side verify call or a signed webhook confirms it, and only if the amount and currency match. The redirect alone is never enough.
 - Every confirmation locks the Transaction row (`select_for_update`) and checks it first, so duplicate webhooks, or a webhook racing the callback, can't credit escrow twice. This is tested.
+- Only one pending funding attempt per milestone is allowed; database constraints also reject non-positive milestone/transaction amounts and ledger entries with the wrong sign.
 - Escrow balance = the sum of append-only `LedgerEntry` rows for that milestone.
 - Milestone status can only move along the allowed paths in `Milestone.TRANSITIONS`, and every move writes an `ActivityLog` row.
 - A failed transfer puts the milestone back to *Approved* and the money stays in escrow, so the payout can be retried.
