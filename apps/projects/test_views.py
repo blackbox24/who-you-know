@@ -78,6 +78,32 @@ class ProjectCreateViewTests(TestCase):
         self.assertContains(response, "Add another milestone")
         self.assertContains(response, "Create project")
 
+    def test_create_saves_project_with_one_required_milestone(self):
+        response = self.client.post(
+            reverse("projects:create"),
+            {
+                "title": "Identity design",
+                "description": "Create a brand identity.",
+                "milestones-TOTAL_FORMS": "1",
+                "milestones-INITIAL_FORMS": "0",
+                "milestones-MIN_NUM_FORMS": "1",
+                "milestones-MAX_NUM_FORMS": "1000",
+                "milestones-0-title": "Logo concepts",
+                "milestones-0-description": "Present three concepts.",
+                "milestones-0-due_date": "",
+                "milestones-0-amount_major": "125.00",
+            },
+        )
+
+        project = Project.objects.get(title="Identity design")
+        milestone = project.milestones.get()
+        self.assertRedirects(
+            response,
+            project.get_absolute_url(),
+            fetch_redirect_response=False,
+        )
+        self.assertEqual(milestone.amount, 12500)
+
 
 @override_settings(
     STORAGES={

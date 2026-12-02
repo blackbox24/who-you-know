@@ -1,0 +1,106 @@
+{% extends "app_base.html" %}
+{% block title %}Create a project{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-6xl">
+  <a href="{% url 'dashboard' %}#projects" class="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-slate-600 transition hover:text-emerald-700">
+    <span aria-hidden="true">←</span> All projects
+  </a>
+
+  <header class="mb-6 mt-3">
+    <p class="text-xs font-bold uppercase tracking-[0.16em] text-emerald-700">Project setup</p>
+    <h1 class="mt-1 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">Create a project</h1>
+    <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">Describe the work and break it into clear milestones before inviting your freelancer.</p>
+  </header>
+
+  <form method="post" class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start" x-data="{ count: {{ formset.total_form_count }} }">
+    {% csrf_token %}
+    {{ formset.management_form }}
+
+    <div class="min-w-0 space-y-6">
+      <section aria-labelledby="project-details-heading" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <div class="mb-5 flex items-start gap-3">
+          <span aria-hidden="true" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-sm font-bold text-emerald-800">01</span>
+          <div>
+            <h2 id="project-details-heading" class="text-lg font-bold text-slate-900">Project details</h2>
+            <p class="mt-1 text-sm leading-5 text-slate-500">Give the project a clear name and outline the result you need.</p>
+          </div>
+        </div>
+        {% include "partials/form_fields.html" %}
+      </section>
+
+      <section aria-labelledby="milestones-heading">
+        <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p class="text-xs font-bold uppercase tracking-[0.16em] text-emerald-700">Scope and budget</p>
+            <h2 id="milestones-heading" class="mt-1 text-lg font-bold text-slate-900">Milestones</h2>
+            <p class="mt-1 text-sm leading-5 text-slate-500">Set a deliverable, amount, and optional due date for each phase.</p>
+          </div>
+          <span aria-live="polite" class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600" x-text="count + (count === 1 ? ' milestone' : ' milestones')"></span>
+        </div>
+
+        {% if formset.non_form_errors %}
+          <div role="alert" class="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{{ formset.non_form_errors }}</div>
+        {% endif %}
+        <div id="milestones" x-ref="milestones" class="space-y-4">
+          {% for form in formset %}
+            <section aria-label="Milestone {{ forloop.counter }}" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+              <div class="mb-4 flex items-center gap-3">
+                <span class="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-700">{{ forloop.counter|stringformat:"02d" }}</span>
+                <h3 class="font-bold text-slate-900">Milestone {{ forloop.counter }}</h3>
+              </div>
+              {% include "partials/form_fields.html" %}
+            </section>
+          {% endfor %}
+        </div>
+
+        <template x-ref="tpl">
+          <section aria-label="New milestone" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <div class="mb-4 flex items-center gap-3">
+              <span class="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-700">+</span>
+              <h3 class="font-bold text-slate-900">New milestone</h3>
+            </div>
+            {% with form=formset.empty_form %}{% include "partials/form_fields.html" %}{% endwith %}
+          </section>
+        </template>
+
+        <button type="button" class="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl border border-dashed border-emerald-400 bg-emerald-50/50 px-4 py-2 text-sm font-bold text-emerald-800 transition hover:bg-emerald-50 focus:outline-none focus:ring-4 focus:ring-emerald-100"
+          @click="document.getElementById('milestones').insertAdjacentHTML('beforeend', $refs.tpl.innerHTML.replaceAll('__prefix__', count)); count++; document.getElementById('id_milestones-TOTAL_FORMS').value = count">
+          <span aria-hidden="true" class="text-lg leading-none">+</span> Add another milestone
+        </button>
+      </section>
+    </div>
+
+    <aside aria-label="Project creation guidance" class="space-y-4 lg:sticky lg:top-6">
+      <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 class="font-bold text-slate-900">Before you create</h2>
+        <ul class="mt-4 space-y-4">
+          <li class="flex gap-3">
+            <span aria-hidden="true" class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-800">1</span>
+            <p class="pt-1 text-sm leading-5 text-slate-600">Keep each milestone focused on a clear deliverable.</p>
+          </li>
+          <li class="flex gap-3">
+            <span aria-hidden="true" class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-800">2</span>
+            <p class="pt-1 text-sm leading-5 text-slate-600">Enter milestone amounts in {{ form.instance.currency }}. Each phase is funded separately.</p>
+          </li>
+          <li class="flex gap-3">
+            <span aria-hidden="true" class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-800">3</span>
+            <p class="pt-1 text-sm leading-5 text-slate-600">After creating the project, share its invite link with your freelancer.</p>
+          </li>
+        </ul>
+      </section>
+
+      <section class="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5">
+        <p class="text-xs font-bold uppercase tracking-wide text-emerald-800">Project plan</p>
+        <p class="mt-2 text-2xl font-black text-slate-950" x-text="count"></p>
+        <p class="text-sm text-slate-600" x-text="count === 1 ? 'milestone to start with' : 'milestones to start with'"></p>
+        <p class="mt-3 border-t border-emerald-200 pt-3 text-xs leading-5 text-slate-600">Each milestone has its own funding and approval step.</p>
+      </section>
+
+      <div class="space-y-3">
+        <button type="submit" class="min-h-12 w-full rounded-xl bg-emerald-700 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-800 focus:outline-none focus:ring-4 focus:ring-emerald-200">Create project</button>
+        <a href="{% url 'dashboard' %}#projects" class="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">Cancel</a>
+      </div>
+    </aside>
+  </form>
+</div>
+{% endblock %}
