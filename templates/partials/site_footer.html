@@ -1,0 +1,49 @@
+{% load static %}
+<footer id="footer" class="site-footer scroll-reveal">
+  <div class="site-footer__transition" aria-hidden="true">
+    <svg viewBox="0 0 1440 100" preserveAspectRatio="none">
+      <path class="site-footer__wave site-footer__wave--back" d="M0 58C180 18 330 88 540 54S900 18 1080 50s250 32 360-2v52H0Z"/>
+      <path class="site-footer__wave" d="M0 72C190 32 340 96 560 66s390-44 590-10 210 27 290 0v44H0Z"/>
+    </svg>
+  </div>
+  <div class="site-footer__content">
+    <div class="mx-auto grid max-w-5xl gap-10 px-4 pb-10 pt-4 sm:grid-cols-2 md:grid-cols-[1.4fr_1fr_1fr]">
+      <div>
+        <a href="{% url 'home' %}" aria-label="Who You Know home" class="inline-flex items-center gap-3 font-extrabold tracking-tight text-white">
+          <img src="{% static 'images/who-you-know-mark.svg' %}" alt="" aria-hidden="true" width="40" height="40" class="h-10 w-10">
+          <span>Who You Know</span>
+        </a>
+        <p class="mt-4 max-w-xs text-sm leading-6 text-emerald-100/75">A clearer way to turn trusted connections into good work.</p>
+      </div>
+      <div>
+        <h2 class="text-xs font-bold uppercase tracking-[0.18em] text-emerald-200">Explore</h2>
+        <ul class="mt-4 space-y-3 text-sm text-emerald-50/85">
+          <li><a class="transition hover:text-white" href="{% url 'home' %}#about">How it works</a></li>
+          <li><a class="transition hover:text-white" href="{% url 'home' %}#testimonials">Community stories</a></li>
+          <li><a class="transition hover:text-white" href="{% url 'home' %}#faq">FAQs</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2 class="text-xs font-bold uppercase tracking-[0.18em] text-emerald-200">Your account</h2>
+        <ul class="mt-4 space-y-3 text-sm text-emerald-50/85">
+          {% if user.is_authenticated %}
+            <li><a class="transition hover:text-white" href="{% url 'dashboard' %}">Dashboard</a></li>
+            <li><a class="transition hover:text-white" href="{% url 'account_change_password' %}">Change password</a></li>
+            <li><a class="transition hover:text-white" href="{% url 'account_email' %}">Email settings</a></li>
+            <li><a class="transition hover:text-white" href="{% url 'mfa_index' %}">Security &amp; MFA</a></li>
+          {% else %}
+            <li><a class="transition hover:text-white" href="{% url 'account_login' %}">Log in</a></li>
+            <li><a class="transition hover:text-white" href="{% url 'account_signup' %}">Get started</a></li>
+          {% endif %}
+          <li><a class="transition hover:text-white" href="{% url 'home' %}#hero">Back to top ↑</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="border-t border-white/10">
+      <div class="mx-auto flex max-w-5xl flex-col gap-2 px-4 py-5 text-xs text-emerald-100/60 sm:flex-row sm:items-center sm:justify-between">
+        <span>© {% now "Y" %} Who You Know</span>
+        <span>Projects, built on trust.</span>
+      </div>
+    </div>
+  </div>
+</footer>

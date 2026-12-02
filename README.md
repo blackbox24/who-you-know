@@ -61,6 +61,12 @@ uv run pytest
 The seed command creates one superuser, four clients, five freelancers, and two projects with a milestone for each client. It only runs when `DEBUG=True`; use `--password` to set a shared password for newly created demo accounts.
 `uv run python manage.py reconcile_pending_funding` verifies pending checkouts older than one hour with Paystack; it never expires a transaction based on age alone.
 
+## Authentication
+
+Who You Know uses django-allauth for `/login/`, `/signup/`, email confirmation, password reset and change, and account email management. Sign in with either your username or email address. Email confirmation is mandatory; new accounts are not signed in until their address is confirmed. Existing accounts are not marked verified during migration: their first login sends a confirmation message to the email already on file.
+
+Users can optionally enable an authenticator app (TOTP), recovery codes, and passkeys from **Security & MFA** in the account footer. Passkey sign-in is enabled. MFA enrollment is not mandatory for all users. Local email is written to the development console; production must use a configured SMTP provider so verification and password-reset links can be delivered.
+
 To receive webhooks locally, expose port 8000 (for example with ngrok) and set the webhook URL in Paystack to `https://<host>/payments/webhooks/paystack/`.
 
 GitHub Actions runs linting, Django checks, migrations, and the test suite against PostgreSQL.

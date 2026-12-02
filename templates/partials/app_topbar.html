@@ -1,0 +1,75 @@
+{% load static %}
+<header class="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
+  <div class="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
+    <button type="button" class="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 lg:hidden" aria-label="Open navigation" aria-controls="app-sidebar" :aria-expanded="sidebarOpen.toString()" @click="sidebarOpen = true">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5">
+        <path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/>
+      </svg>
+    </button>
+    <div class="min-w-0 flex-1">
+      <p class="truncate text-sm font-bold text-slate-900">Your workspace</p>
+      <p class="hidden truncate text-xs text-slate-500 sm:block">Projects, milestones and payments</p>
+    </div>
+    <div x-data="{ notificationsOpen: false }" class="relative">
+      <button type="button" class="relative rounded-xl border border-slate-200 p-2.5 text-slate-600 transition hover:bg-slate-50 hover:text-emerald-800" aria-label="Notifications{% if app_notification_count %} ({{ app_notification_count }}){% endif %}" aria-controls="app-notifications" :aria-expanded="notificationsOpen.toString()" @click="notificationsOpen = !notificationsOpen">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/>
+        </svg>
+        {% if app_notification_count %}<span class="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-700 px-1 text-[10px] font-bold text-white">{{ app_notification_count }}</span>{% endif %}
+      </button>
+      <section id="app-notifications" x-cloak x-show="notificationsOpen" @click.outside="notificationsOpen = false" class="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+        <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+          <h2 class="text-sm font-bold text-slate-900">Notifications</h2>
+          {% if app_notification_count %}<span class="text-xs font-medium text-slate-500">{{ app_notification_count }} need attention</span>{% endif %}
+        </div>
+        {% if app_notifications %}
+          <ul class="max-h-96 divide-y divide-slate-100 overflow-y-auto">
+            {% for notification in app_notifications %}
+              <li>
+                <a href="{{ notification.url }}" class="block px-4 py-3 transition hover:bg-emerald-50">
+                  <span class="block text-sm font-semibold text-slate-900">{{ notification.title }}</span>
+                  <span class="mt-1 block text-xs leading-5 text-slate-600">{{ notification.description }}</span>
+                  <span class="mt-1 block text-[11px] text-slate-400">{{ notification.created_at|timesince }} ago</span>
+                </a>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="px-4 py-8 text-center">
+            <span aria-hidden="true" class="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">✓</span>
+            <p class="mt-3 text-sm font-semibold text-slate-800">You’re all caught up</p>
+            <p class="mt-1 text-xs text-slate-500">We’ll show milestones and disputes that need your attention here.</p>
+          </div>
+        {% endif %}
+      </section>
+    </div>
+    <div x-data="{ profileOpen: false }" class="relative">
+      <button type="button" class="flex items-center gap-2 rounded-xl p-1.5 text-left transition hover:bg-slate-50" aria-label="Open account menu" aria-controls="app-profile-menu" :aria-expanded="profileOpen.toString()" @click="profileOpen = !profileOpen">
+        <img src="{% static 'images/profile-avatar.svg' %}" alt="" aria-hidden="true" width="38" height="38" class="h-9 w-9 rounded-full ring-2 ring-white">
+        <span class="hidden max-w-36 sm:block">
+          <span class="block truncate text-sm font-semibold text-slate-900">{{ user.get_full_name|default:user.username }}</span>
+          <span class="block text-xs text-slate-500">{{ user.get_role_display }}</span>
+        </span>
+        <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" class="hidden h-4 w-4 text-slate-400 sm:block">
+          <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.168l3.71-3.938a.75.75 0 1 1 1.09 1.032l-4.25 4.51a.75.75 0 0 1-1.09 0l-4.25-4.51a.75.75 0 0 1 .02-1.06Z" clip-rule="evenodd"/>
+        </svg>
+      </button>
+      <section id="app-profile-menu" x-cloak x-show="profileOpen" @click.outside="profileOpen = false" class="absolute right-0 mt-2 w-64 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+        <div class="border-b border-slate-100 px-4 py-3">
+          <p class="truncate text-sm font-semibold text-slate-900">{{ user.get_full_name|default:user.username }}</p>
+          <p class="truncate text-xs text-slate-500">{{ user.email }}</p>
+        </div>
+        <div class="p-2">
+          <a href="{% url 'account_email' %}" class="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">Account settings</a>
+          <a href="{% url 'account_change_password' %}" class="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">Change password</a>
+          <a href="{% url 'mfa_index' %}" class="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">Security &amp; MFA</a>
+          {% if user.is_freelancer %}<a href="{% url 'payout_account' %}" class="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">Payout account</a>{% endif %}
+        </div>
+        <form method="post" action="{% url 'account_logout' %}" class="border-t border-slate-100 p-2">
+          {% csrf_token %}
+          <button type="submit" class="w-full rounded-lg px-3 py-2 text-left text-sm font-semibold text-red-700 transition hover:bg-red-50">Log out</button>
+        </form>
+      </section>
+    </div>
+  </div>
+</header>

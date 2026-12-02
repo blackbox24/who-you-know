@@ -1,29 +1,28 @@
+from allauth.account.forms import LoginForm as AllauthLoginForm
+from allauth.account.forms import SignupForm as AllauthSignupForm
 from django import forms
-from django.contrib.auth.forms import UserCreationForm
 
-from .models import PayoutAccount, User
-
-INPUT = "w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-emerald-600 focus:ring-emerald-600"
+from .form_styling import StyledMixin, style_form_fields
+from .models import PayoutAccount
 
 
-class StyledMixin:
-    def __init__(self, *a, **kw):
-        super().__init__(*a, **kw)
-        for f in self.fields.values():
-            f.widget.attrs.setdefault("class", INPUT)
+class WhoYouKnowLoginForm(StyledMixin, AllauthLoginForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["login"].label = "Username or email"
+        self.fields["login"].widget.attrs.update(
+            {
+                "autocapitalize": "none",
+                "spellcheck": "false",
+                "placeholder": "Username or email",
+            }
+        )
 
 
-class SignUpForm(StyledMixin, UserCreationForm):
-    role = forms.ChoiceField(choices=User.Role.choices, widget=forms.RadioSelect)
-
-    class Meta:
-        model = User
-        fields = ("first_name", "last_name", "username", "email", "role")
-
-    def __init__(self, *a, **kw):
-        super().__init__(*a, **kw)
-        self.fields["role"].widget.attrs["class"] = "mr-2"
-        self.fields["email"].required = True
+class WhoYouKnowAllauthSignupForm(AllauthSignupForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        style_form_fields(self)
 
 
 # Ghana mobile money telcos as returned by GET /bank?currency=GHS&type=mobile_money

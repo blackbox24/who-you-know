@@ -593,3 +593,39 @@
     scale: 1.15;
   }
 }
+
+@layer components {
+  [x-cloak] {
+    display: none !important;
+  }
+
+  .allauth-main input:not([type="checkbox"]):not([type="radio"]),
+  .allauth-main select,
+  .allauth-main textarea {
+    @apply w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-emerald-600 focus:ring-emerald-600;
+  }
+
+  .allauth-main input[type="password"] {
+    padding-right: 3rem;
+  }
+
+  .allauth-main > h1 {
+    @apply mb-6 text-2xl font-black tracking-tight text-slate-950;
+  }
+
+  .allauth-main section h2 {
+    @apply mb-3 text-lg font-bold text-slate-900;
+  }
+
+  .allauth-main section p {
+    @apply mb-3 text-sm leading-6 text-slate-600;
+  }
+
+  .allauth-main a:not([class]) {
+    @apply font-semibold text-emerald-700 hover:underline;
+  }
+
+  .allauth-main button:not([class]) {
+    @apply inline-flex min-h-11 items-center justify-center rounded-xl bg-emerald-700 px-4 py-2.5 font-bold text-white transition hover:bg-emerald-800 focus:outline-none focus:ring-4 focus:ring-emerald-200;
+  }
+}

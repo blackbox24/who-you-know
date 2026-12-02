@@ -1,0 +1,22 @@
+{% extends "account/base_entrance.html" %}
+{% load allauth %}
+{% block head_title %}Create your account{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-md py-4 sm:py-8">
+  <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+    <p class="text-sm font-bold text-emerald-700">Join the community</p>
+    <h1 class="mt-2 text-2xl font-black tracking-tight text-slate-950">Create your account</h1>
+    <p class="mt-2 text-sm leading-6 text-slate-600">Set up your profile to start working together with clarity.</p>
+    {% if not SOCIALACCOUNT_ONLY %}
+      <form method="post" action="{% url 'account_signup' %}" class="mt-6">
+        {% csrf_token %}
+        {% include "partials/form_fields.html" %}
+        {{ redirect_field }}
+        <button class="mt-2 min-h-12 w-full rounded-xl bg-emerald-700 px-4 py-3 font-bold text-white transition hover:bg-emerald-800 focus:outline-none focus:ring-4 focus:ring-emerald-200">Create account</button>
+      </form>
+    {% endif %}
+    <p class="mt-5 text-center text-sm text-slate-600">Already have an account? <a class="font-semibold text-emerald-700 underline-offset-4 hover:underline" href="{{ login_url }}">Log in</a></p>
+    <p class="mt-4 text-center text-xs leading-5 text-slate-500">We’ll email you a verification link before your account can be used.</p>
+  </div>
+</div>
+{% endblock %}

@@ -15,7 +15,7 @@
       {% elif user.is_authenticated %}
         <a href="{% url 'dashboard' %}" class="rounded-xl border border-slate-300 bg-white px-5 py-3 font-semibold text-slate-800 transition hover:border-emerald-400 hover:text-emerald-800">Go to dashboard</a>
       {% else %}
-        <a href="{% url 'login' %}" class="rounded-xl border border-slate-300 bg-white px-5 py-3 font-semibold text-slate-800 transition hover:border-emerald-400 hover:text-emerald-800">Log in</a>
+        <a href="{% url 'account_login' %}" class="rounded-xl border border-slate-300 bg-white px-5 py-3 font-semibold text-slate-800 transition hover:border-emerald-400 hover:text-emerald-800">Log in</a>
       {% endif %}
     </div>
   </div>

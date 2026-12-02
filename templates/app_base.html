@@ -1,0 +1,28 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Workspace{% endblock %} · Who You Know</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'images/who-you-know-mark.svg' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <script src="{% static 'vendor/htmx.min.js' %}"></script>
+  <script defer src="{% static 'vendor/alpine.min.js' %}"></script>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-800" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  <div x-data="{ sidebarOpen: false }" class="app-shell min-h-screen lg:flex">
+    {% include "partials/app_sidebar.html" %}
+    <div x-cloak x-show="sidebarOpen" class="fixed inset-0 z-30 bg-slate-950/40 lg:hidden">
+      <button type="button" class="h-full w-full cursor-default" aria-label="Close navigation" @click="sidebarOpen = false"></button>
+    </div>
+    <div class="min-w-0 flex-1">
+      {% include "partials/app_topbar.html" %}
+      <main class="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        {% include "partials/messages.html" %}
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+  {% include "partials/site_scripts.html" %}
+</body>
+</html>

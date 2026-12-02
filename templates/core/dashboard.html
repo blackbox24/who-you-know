@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load money %}
+{% extends "app_base.html" %}{% load money %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
 <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
@@ -14,7 +14,7 @@
   <div class="rounded-xl border bg-white p-5"><p class="text-sm text-slate-500">{% if user.is_client %}Paid to freelancers{% else %}Paid to you{% endif %}</p><p class="mt-1 text-2xl font-bold">GHS {{ paid_out|floatformat:2 }}</p></div>
   <div class="rounded-xl border bg-white p-5"><p class="text-sm text-slate-500">Needs your action</p><p class="mt-1 text-2xl font-bold">{{ needs_action.count }}</p></div>
 </div>
-<h2 class="mb-3 font-semibold">Projects</h2>
+<h2 id="projects" class="mb-3 font-semibold">Projects</h2>
 <div class="mb-8 divide-y rounded-xl border bg-white">
   {% for p in projects %}
   <a href="{{ p.get_absolute_url }}" class="flex items-center justify-between px-5 py-4 hover:bg-slate-50">
@@ -23,7 +23,7 @@
   </a>
   {% empty %}<p class="px-5 py-8 text-center text-sm text-slate-500">No projects yet.</p>{% endfor %}
 </div>
-<h2 class="mb-3 font-semibold">Recent transactions</h2>
+<h2 id="transactions" class="mb-3 font-semibold">Recent transactions</h2>
 <div class="overflow-x-auto rounded-xl border bg-white">
   <table class="w-full text-sm"><thead class="bg-slate-50 text-left text-xs uppercase text-slate-500"><tr><th class="px-4 py-2">Reference</th><th class="px-4 py-2">Type</th><th class="px-4 py-2">Milestone</th><th class="px-4 py-2">Amount</th><th class="px-4 py-2">Status</th></tr></thead>
   <tbody class="divide-y">{% for t in transactions %}<tr><td class="px-4 py-2 font-mono text-xs">{{ t.reference }}</td><td class="px-4 py-2">{{ t.get_kind_display }}{% if t.simulated %} <span class="text-xs text-amber-600">(sim)</span>{% endif %}</td><td class="px-4 py-2">{{ t.milestone.title }}</td><td class="px-4 py-2">{{ t.amount|money:t.currency }}</td><td class="px-4 py-2">{{ t.get_status_display }}</td></tr>

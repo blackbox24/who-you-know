@@ -1,0 +1,81 @@
+{% load static %}
+<aside id="app-sidebar" class="fixed inset-y-0 left-0 z-40 flex w-72 -translate-x-full flex-col border-r border-slate-200 bg-white transition-transform duration-200 lg:static lg:translate-x-0" :class="{ 'translate-x-0': sidebarOpen, '-translate-x-full': !sidebarOpen }">
+  <div class="flex h-16 shrink-0 items-center gap-3 border-b border-slate-100 px-5">
+    <a href="{% url 'dashboard' %}" aria-label="Who You Know workspace" class="flex items-center gap-3">
+      <img src="{% static 'images/who-you-know-mark.svg' %}" alt="" aria-hidden="true" width="38" height="38" class="h-9 w-9">
+      <span class="font-extrabold tracking-tight text-emerald-900">Who You Know</span>
+    </a>
+    <button type="button" class="ml-auto rounded-lg p-2 text-slate-500 hover:bg-slate-100 lg:hidden" aria-label="Close navigation" @click="sidebarOpen = false">×</button>
+  </div>
+  <nav aria-label="Workspace navigation" class="flex-1 overflow-y-auto px-3 py-5">
+    <p class="px-3 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Workspace</p>
+    <a href="{% url 'dashboard' %}" @click="sidebarOpen = false" class="mt-2 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition
+      {% if request.resolver_match.url_name == 'dashboard' %}bg-emerald-50 text-emerald-800{% else %}text-slate-600 hover:bg-slate-50 hover:text-slate-900{% endif %}"
+      {% if request.resolver_match.url_name == 'dashboard' %}aria-current="page"{% endif %}>
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5 12 3l9 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19.5v-9Z"/>
+        <path stroke-linecap="round" stroke-linejoin="round" d="M9 21v-7h6v7"/>
+      </svg>
+      Overview
+    </a>
+    <a href="{% url 'dashboard' %}#projects" @click="sidebarOpen = false" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 7.5A2.5 2.5 0 0 1 6.5 5h4L13 7.5h4.5A2.5 2.5 0 0 1 20 10v7.5a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-10Z"/>
+      </svg>
+      Projects
+    </a>
+    <a href="{% url 'dashboard' %}#transactions" @click="sidebarOpen = false" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5">
+        <rect x="3" y="5" width="18" height="14" rx="2"/>
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h3"/>
+      </svg>
+      Transactions
+    </a>
+    {% if user.is_client %}
+      <a href="{% url 'projects:create' %}" @click="sidebarOpen = false" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900">
+        <span aria-hidden="true" class="flex h-5 w-5 items-center justify-center rounded-md border border-current text-base leading-none">+</span>
+        New project
+      </a>
+    {% else %}
+      <a href="{% url 'payout_account' %}" @click="sidebarOpen = false" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition
+        {% if request.resolver_match.url_name == 'payout_account' %}bg-emerald-50 text-emerald-800{% else %}text-slate-600 hover:bg-slate-50 hover:text-slate-900{% endif %}">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5">
+          <rect x="3" y="5" width="18" height="14" rx="2"/>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18"/>
+        </svg>
+        Payout account
+      </a>
+    {% endif %}
+
+    <p class="mb-2 mt-8 px-3 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Account</p>
+    <a href="{% url 'account_email' %}" @click="sidebarOpen = false" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5">
+        <rect x="3" y="5" width="18" height="14" rx="2"/>
+        <path stroke-linecap="round" stroke-linejoin="round" d="m4 7 8 6 8-6"/>
+      </svg>
+      Account settings
+    </a>
+    <a href="{% url 'mfa_index' %}" @click="sidebarOpen = false" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3 20 6v5c0 5-3.4 8.3-8 10-4.6-1.7-8-5-8-10V6l8-3Z"/>
+        <path stroke-linecap="round" stroke-linejoin="round" d="m9 12 2 2 4-4"/>
+      </svg>
+      Security
+    </a>
+    {% if user.is_staff %}
+      <a href="{% url 'admin:index' %}" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900">
+        <span aria-hidden="true" class="flex h-5 w-5 items-center justify-center rounded-md border border-current text-xs">A</span>
+        Admin tools
+      </a>
+    {% endif %}
+  </nav>
+  <div class="border-t border-slate-100 p-4">
+    <div class="flex items-center gap-3 rounded-xl bg-slate-50 p-3">
+      <img src="{% static 'images/profile-avatar.svg' %}" alt="" aria-hidden="true" width="36" height="36" class="h-9 w-9 rounded-full">
+      <div class="min-w-0">
+        <p class="truncate text-sm font-semibold text-slate-900">{{ user.get_full_name|default:user.username }}</p>
+        <p class="truncate text-xs text-slate-500">{{ user.get_role_display }}</p>
+      </div>
+    </div>
+  </div>
+</aside>

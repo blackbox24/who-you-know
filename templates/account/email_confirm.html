@@ -1,0 +1,44 @@
+{% extends "account/base_entrance.html" %}
+{% load account allauth %}
+{% block head_title %}Confirm your email{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-lg py-4 sm:py-10">
+  <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+    <div aria-hidden="true" class="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-800">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-6 w-6">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3 6.75A2.75 2.75 0 0 1 5.75 4h12.5A2.75 2.75 0 0 1 21 6.75v10.5A2.75 2.75 0 0 1 18.25 20H5.75A2.75 2.75 0 0 1 3 17.25V6.75Z"/>
+        <path stroke-linecap="round" stroke-linejoin="round" d="m4 6 8 6 8-6"/>
+      </svg>
+    </div>
+    {% if confirmation %}
+      {% user_display confirmation.email_address.user as user_display %}
+      {% if can_confirm %}
+        <p class="text-sm font-bold text-emerald-700">One last step</p>
+        <h1 class="mt-2 text-2xl font-black tracking-tight text-slate-950">Confirm your email</h1>
+        <p class="mt-3 leading-6 text-slate-600">Confirm this address for <strong>{{ user_display }}</strong> to finish setting up your account.</p>
+        <div class="my-5 rounded-xl border border-emerald-100 bg-emerald-50 p-4">
+          <p class="text-xs font-bold uppercase tracking-wide text-emerald-800">Email address</p>
+          <a class="mt-1 inline-block break-all font-semibold text-emerald-900" href="mailto:{{ confirmation.email_address.email }}">{{ confirmation.email_address.email }}</a>
+        </div>
+        {% url 'account_confirm_email' confirmation.key as action_url %}
+        <form method="post" action="{{ action_url }}">
+          {% csrf_token %}
+          {{ redirect_field }}
+          <button type="submit" class="min-h-12 w-full rounded-xl bg-emerald-700 px-4 py-3 font-bold text-white transition hover:bg-emerald-800 focus:outline-none focus:ring-4 focus:ring-emerald-200">Confirm email address</button>
+        </form>
+        <p class="mt-4 text-center text-xs leading-5 text-slate-500">If you weren’t expecting this request, you can leave this page without confirming.</p>
+      {% else %}
+        <p class="text-sm font-bold text-amber-700">Email already in use</p>
+        <h1 class="mt-2 text-2xl font-black tracking-tight text-slate-950">This address can’t be confirmed</h1>
+        <p class="mt-3 leading-6 text-slate-600">This email address is already confirmed for a different account. Sign in to the account that owns it, or use another address.</p>
+        <a href="{% url 'account_login' %}" class="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-emerald-700 px-4 py-3 font-bold text-white transition hover:bg-emerald-800 focus:outline-none focus:ring-4 focus:ring-emerald-200">Go to log in</a>
+      {% endif %}
+    {% else %}
+      <p class="text-sm font-bold text-amber-700">Link unavailable</p>
+      <h1 class="mt-2 text-2xl font-black tracking-tight text-slate-950">This confirmation link has expired</h1>
+      <p class="mt-3 leading-6 text-slate-600">Request a new confirmation email from your account settings, then open the newest link in your inbox.</p>
+      <a href="{% url 'account_email' %}" class="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-emerald-700 px-4 py-3 font-bold text-white transition hover:bg-emerald-800 focus:outline-none focus:ring-4 focus:ring-emerald-200">Request a new link</a>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

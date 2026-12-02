@@ -1,22 +1,11 @@
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 
 from apps.payments import paystack
 
-from .forms import GH_TELCOS, PayoutAccountForm, SignUpForm
-
-
-def signup(request):
-    form = SignUpForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        user = form.save()
-        login(request, user)
-        messages.success(request, "Welcome to Who You Know!")
-        return redirect("payout_account" if user.is_freelancer else "dashboard")
-    return render(request, "accounts/signup.html", {"form": form})
+from .forms import GH_TELCOS, PayoutAccountForm
 
 
 @login_required
