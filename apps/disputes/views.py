@@ -53,9 +53,7 @@ def respond_dispute(request, pk):
 
     with transaction.atomic():
         dispute = get_object_or_404(
-            Dispute.objects.select_for_update().select_related(
-                "milestone__project__client", "milestone__project__freelancer", "raised_by"
-            ),
+            Dispute.objects.select_for_update(),
             pk=pk,
         )
         milestone = dispute.milestone

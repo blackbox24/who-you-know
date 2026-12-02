@@ -33,6 +33,7 @@ def sign(body):
 
 @override_settings(
     DEBUG=True,
+    CLIENT_FEE_SCHEDULE={},
     PAYSTACK_SECRET_KEY=SECRET,
     PAYOUT_MODE="simulated",
     SITE_URL="http://testserver",
@@ -963,6 +964,7 @@ class EscrowFlowTests(TestCase):
         self.assertEqual(self.client.get(self.project.get_absolute_url()).status_code, 403)
 
 
+@override_settings(CLIENT_FEE_SCHEDULE={"GHS": (100, 0, 0)})
 class FundingConcurrencyTests(TransactionTestCase):
     def setUp(self):
         self.client_user = User.objects.create_user(
