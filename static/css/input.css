@@ -609,6 +609,10 @@
     padding-right: 3rem;
   }
 
+  .allauth-main input[type="checkbox"] {
+    @apply h-4 w-4 rounded border-slate-300 accent-emerald-700 focus:ring-emerald-600;
+  }
+
   .allauth-main > h1 {
     @apply mb-6 text-2xl font-black tracking-tight text-slate-950;
   }

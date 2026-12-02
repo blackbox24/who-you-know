@@ -1,0 +1,43 @@
+{% extends "mfa/totp/base.html" %}
+{% load i18n %}
+
+{% block head_title %}{% translate "Set up Authenticator App" %}{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl space-y-6">
+  <header>
+    <p class="text-sm font-bold text-emerald-700">{% translate "Two-factor authentication" %}</p>
+    <h1 class="mt-1 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">{% translate "Set up an authenticator app" %}</h1>
+    <p class="mt-2 text-sm leading-6 text-slate-600">{% translate "Scan this QR code with an authenticator app, then enter the current six-digit code to confirm setup." %}</p>
+  </header>
+
+  <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+    <ol class="mb-6 grid gap-3 text-sm text-slate-600 sm:grid-cols-3">
+      <li class="rounded-xl bg-slate-50 p-3"><span class="mb-2 flex h-7 w-7 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-800">1</span>{% translate "Open your authenticator app." %}</li>
+      <li class="rounded-xl bg-slate-50 p-3"><span class="mb-2 flex h-7 w-7 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-800">2</span>{% translate "Scan the QR code or enter the secret below." %}</li>
+      <li class="rounded-xl bg-slate-50 p-3"><span class="mb-2 flex h-7 w-7 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-800">3</span>{% translate "Enter a generated code to activate it." %}</li>
+    </ol>
+
+    <div class="rounded-2xl border border-slate-200 bg-white p-4 text-center">
+      <img src="{{ totp_svg_data_uri }}" alt="{% translate 'Authenticator app setup QR code' %}" class="mx-auto h-52 w-52 max-w-full rounded-xl bg-white object-contain p-2">
+      <p class="mt-3 text-xs text-slate-500">{% translate "Keep this QR code and secret private." %}</p>
+    </div>
+
+    <div class="mt-5">
+      <label for="authenticator_secret" class="mb-2 block text-sm font-semibold text-slate-800">{% translate "Can’t scan the code? Enter this secret manually." %}</label>
+      <input id="authenticator_secret" type="text" value="{{ form.secret }}" readonly autocomplete="off" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-3 font-mono text-sm tracking-wider text-slate-800 focus:border-emerald-600 focus:ring-emerald-600">
+      <p class="mt-2 text-xs leading-5 text-slate-500">{% translate "You can use this secret to restore the authenticator on a new device. Store it as carefully as a password." %}</p>
+    </div>
+
+    {% url 'mfa_activate_totp' as action_url %}
+    <form method="post" action="{{ action_url }}" class="mt-6 border-t border-slate-100 pt-6">
+      {% csrf_token %}
+      {% include "partials/form_fields.html" %}
+      <div class="mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <a href="{% url 'mfa_index' %}" class="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-slate-200">{% translate "Cancel" %}</a>
+        <button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-800 focus:outline-none focus:ring-4 focus:ring-emerald-200">{% translate "Verify and activate" %}</button>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock content %}

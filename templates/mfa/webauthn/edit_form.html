@@ -1,0 +1,22 @@
+{% extends "mfa/webauthn/base.html" %}
+{% load i18n %}
+
+{% block head_title %}{% translate "Edit Passkey" %}{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-xl">
+  <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+    <p class="text-sm font-bold text-emerald-700">{% translate "Passkey settings" %}</p>
+    <h1 class="mt-1 text-2xl font-black tracking-tight text-slate-950">{% translate "Edit passkey or security key" %}</h1>
+    <p class="mt-2 text-sm leading-6 text-slate-600">{% translate "Update the name or passwordless sign-in setting for this key." %}</p>
+    <form method="post" action="{% url 'mfa_edit_webauthn' pk=authenticator.pk %}" class="mt-6">
+      {% csrf_token %}
+      {% include "partials/form_fields.html" %}
+      <div class="mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <a href="{% url 'mfa_list_webauthn' %}" class="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-slate-200">{% translate "Cancel" %}</a>
+        <button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-800 focus:outline-none focus:ring-4 focus:ring-emerald-200">{% translate "Save changes" %}</button>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock content %}

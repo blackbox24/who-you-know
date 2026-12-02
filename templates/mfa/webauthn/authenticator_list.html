@@ -1,0 +1,65 @@
+{% extends "mfa/webauthn/base.html" %}
+{% load humanize i18n %}
+
+{% block content %}
+<div class="mx-auto max-w-4xl space-y-6">
+  <header>
+    <p class="text-sm font-bold text-emerald-700">{% translate "Two-factor authentication" %}</p>
+    <h1 class="mt-1 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">{% translate "Your passkeys and security keys" %}</h1>
+    <p class="mt-2 text-sm leading-6 text-slate-600">{% translate "Manage the devices you use to verify your identity or sign in without a password." %}</p>
+  </header>
+
+  {% if authenticators|length == 0 %}
+    <div class="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
+      <p class="text-sm text-slate-600">{% translate "You haven’t added a passkey or security key yet." %}</p>
+      <a href="{% url 'mfa_add_webauthn' %}" class="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-800 focus:outline-none focus:ring-4 focus:ring-emerald-200">{% translate "Set up a passkey" %}</a>
+    </div>
+  {% else %}
+    <div class="space-y-3">
+      {% for authenticator in authenticators %}
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+          <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div class="flex min-w-0 items-start gap-3">
+              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5">
+                  <rect x="4" y="4" width="16" height="16" rx="4"/>
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12a3 3 0 1 1 6 0v2h-6v-2Z"/>
+                </svg>
+              </span>
+              <div class="min-w-0">
+                <h2 class="break-words text-base font-bold text-slate-900">{{ authenticator }}</h2>
+                <div class="mt-2 flex flex-wrap items-center gap-2">
+                  {% if authenticator.wrap.is_passwordless is True %}
+                    <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">{% translate "Passkey sign-in enabled" %}</span>
+                  {% elif authenticator.wrap.is_passwordless is False %}
+                    <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">{% translate "Second-factor key" %}</span>
+                  {% else %}
+                    <span class="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">{% translate "Sign-in type unspecified" %}</span>
+                  {% endif %}
+                </div>
+                <p class="mt-2 text-xs leading-5 text-slate-500">
+                  {% blocktranslate with created_at=authenticator.created_at|date:"SHORT_DATE_FORMAT" %}Added {{ created_at }}{% endblocktranslate %}.
+                  {% if authenticator.last_used_at %}
+                    {% blocktranslate with last_used=authenticator.last_used_at|naturaltime %}Last used {{ last_used }}{% endblocktranslate %}
+                  {% else %}
+                    {% translate "Not used yet." %}
+                  {% endif %}
+                </p>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
+              <a href="{% url 'mfa_edit_webauthn' pk=authenticator.pk %}" class="inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-slate-200">{% translate "Edit" %}</a>
+              <a href="{% url 'mfa_remove_webauthn' pk=authenticator.pk %}" class="inline-flex min-h-10 items-center justify-center rounded-lg border border-red-200 bg-white px-3 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-50 focus:outline-none focus:ring-4 focus:ring-red-100">{% translate "Remove" %}</a>
+            </div>
+          </div>
+        </section>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <div class="flex flex-col gap-3 sm:flex-row">
+    <a href="{% url 'mfa_add_webauthn' %}" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-800 focus:outline-none focus:ring-4 focus:ring-emerald-200">{% translate "Add another passkey or key" %}</a>
+    <a href="{% url 'mfa_index' %}" class="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-slate-200">{% translate "Back to security settings" %}</a>
+  </div>
+</div>
+{% endblock content %}

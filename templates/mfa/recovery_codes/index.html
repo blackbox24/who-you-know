@@ -1,0 +1,52 @@
+{% extends "mfa/recovery_codes/base.html" %}
+{% load i18n static %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl space-y-6">
+  <header>
+    <p class="text-sm font-bold text-emerald-700">{% translate "Account recovery" %}</p>
+    <h1 class="mt-1 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">{% translate "Recovery codes" %}</h1>
+    <p class="mt-2 text-sm leading-6 text-slate-600">{% blocktranslate count unused_count=unused_codes|length %}You have {{ unused_count }} unused recovery code.{% plural %}You have {{ unused_count }} unused recovery codes.{% endblocktranslate %}</p>
+  </header>
+
+  <div class="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">
+    <p class="font-bold">{% translate "Keep these codes private" %}</p>
+    <p class="mt-1">{% translate "Each code can be used once if you lose access to your authenticator or passkey. Anyone with these codes may be able to access your account." %}</p>
+  </div>
+
+  {% if can_view_codes %}
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+      <label for="recovery_codes" class="mb-2 block text-sm font-bold text-slate-900">{% translate "Unused recovery codes" %}</label>
+      <textarea id="recovery_codes" rows="8" readonly spellcheck="false" class="w-full resize-y rounded-xl border border-slate-300 bg-slate-50 p-4 font-mono text-sm leading-7 text-slate-900 focus:border-emerald-600 focus:ring-emerald-600">{% for code in unused_codes %}{{ code }}{% if not forloop.last %}&#10;{% endif %}{% endfor %}</textarea>
+      {% if MFA_RECOVERY_CODES_SHOW_ONCE %}
+        <label for="codes_saved" class="mt-4 flex min-h-11 cursor-pointer items-center gap-3 rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-900">
+          <input type="checkbox" id="codes_saved" class="h-4 w-4 accent-emerald-700">
+          <span>{% translate "I’ve saved my recovery codes somewhere safe." %}</span>
+        </label>
+      {% endif %}
+    </section>
+  {% endif %}
+
+  <div class="flex flex-col gap-3 sm:flex-row">
+    {% if can_download_codes %}
+      <a href="{% url 'mfa_download_recovery_codes' %}" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-800 focus:outline-none focus:ring-4 focus:ring-emerald-200">{% translate "Download codes" %}</a>
+    {% endif %}
+    {% if can_generate_codes %}
+      <a href="{% url 'mfa_generate_recovery_codes' %}" class="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-slate-200">{% translate "Generate new codes" %}</a>
+    {% endif %}
+    <a href="{% url 'mfa_index' %}" class="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-slate-200">{% translate "Back to security settings" %}</a>
+  </div>
+</div>
+{% endblock content %}
+
+{% block extra_body %}
+  {{ block.super }}
+  <script src="{% static 'mfa/js/recovery_codes.js' %}"></script>
+  <script src="{% static 'account/js/onload.js' %}"></script>
+  <script data-allauth-onload="allauth.recoveryCodes.forms.viewForm" type="application/json">{
+    "ids": {
+      "saveConfirmation": "codes_saved",
+      "recoveryCodes": "recovery_codes"
+    }
+  }</script>
+{% endblock extra_body %}

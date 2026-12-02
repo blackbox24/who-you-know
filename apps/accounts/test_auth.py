@@ -98,6 +98,47 @@ class AllauthAuthenticationTests(TestCase):
             'data-allauth-onload="allauth.account.forms.manageEmailForm"',
         )
 
+    def test_mfa_pages_include_authenticator_and_passkey_setup(self):
+        self.client.post(
+            reverse("account_login"),
+            {"login": "jordan", "password": "Correct-Horse-Battery-1"},
+        )
+
+        security_response = self.client.get(reverse("mfa_index"))
+        self.assertContains(security_response, "Set up an authenticator")
+        self.assertContains(security_response, "Set up a passkey")
+        self.assertContains(security_response, "Recovery codes")
+
+        passkey_response = self.client.get(reverse("mfa_add_webauthn"))
+        self.assertEqual(passkey_response.status_code, 302)
+        self.assertEqual(
+            urlparse(passkey_response.url).path,
+            reverse("account_reauthenticate"),
+        )
+        reauthentication_form = self.client.get(passkey_response.url)
+        self.assertContains(reauthentication_form, "Confirm it’s you")
+        self.assertContains(reauthentication_form, 'aria-label="Show password"')
+        reauthenticated = self.client.post(
+            passkey_response.url,
+            {"password": "Correct-Horse-Battery-1"},
+        )
+        self.assertEqual(reauthenticated.status_code, 302)
+        passkey_response = self.client.get(reverse("mfa_add_webauthn"))
+        self.assertEqual(passkey_response.status_code, 200)
+        self.assertContains(passkey_response, "Enable passkey sign-in without a password")
+        self.assertContains(
+            passkey_response,
+            'data-allauth-onload="allauth.webauthn.forms.addForm"',
+        )
+        self.assertNotContains(passkey_response, '<label for="id_credential"')
+
+        totp_response = self.client.get(reverse("mfa_activate_totp"))
+        self.assertContains(totp_response, "Authenticator app setup QR code")
+        self.assertContains(totp_response, "Verify and activate")
+
+        key_list_response = self.client.get(reverse("mfa_list_webauthn"))
+        self.assertContains(key_list_response, "You haven’t added a passkey or security key yet.")
+
     def test_signup_requires_email_verification_and_preserves_role(self):
         response = self.client.post(
             reverse("account_signup"),
@@ -202,6 +243,6 @@ class AllauthAuthenticationTests(TestCase):
 
         mfa_response = self.client.get(reverse("mfa_index"))
         self.assertEqual(mfa_response.status_code, 200)
-        self.assertContains(mfa_response, "Authenticator App")
-        self.assertContains(mfa_response, "Security Keys")
+        self.assertContains(mfa_response, "Authenticator app")
+        self.assertContains(mfa_response, "Passkeys and security keys")
         self.assertContains(mfa_response, "/2fa/webauthn/add/")
