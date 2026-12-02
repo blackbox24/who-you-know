@@ -25,6 +25,8 @@ Events handled: `charge.success`, `transfer.success`, `transfer.failed`, `transf
 - A failed transfer puts the milestone back to *Approved* and the money stays in escrow, so the payout can be retried.
 - Disputes remain pending until a transfer or refund is confirmed. Failed refunds are available for review and retry from the Disputes admin; an unconfirmed refund is kept pending to prevent duplicate refunds.
 - A reversed payout restores the escrow ledger and moves the milestone back to *Approved*. If it was a dispute release, that resolution returns to pending.
+- A freelancer may withdraw, or a client cancel the project, only before any milestone is funded or submitted and after pending payments have settled. A funded or active milestone must be resolved through the dispute/payment flow.
+- A milestone may be hard-deleted only while untouched and with no transaction, dispute, or activity history. A milestone with only failed/abandoned checkout history is cancelled instead; funded work and all financial records are retained.
 
 ## Payout modes
 `PAYOUT_MODE=simulated` (default): funding uses real Paystack test checkout, while payouts and refunds are recorded without calling Paystack and are labelled "(sim)" in the UI.

@@ -12,7 +12,17 @@ from apps.payments.services import release_milestone
 
 from .forms import MilestoneFormSet, ProjectForm, SubmitWorkForm
 from .models import Milestone, Project
-from .services import InvalidTransitionError, transition
+from .services import (
+    InvalidTransitionError,
+    transition,
+    withdraw_from_project,
+)
+from .services import (
+    cancel_project as cancel_project_service,
+)
+from .services import (
+    remove_milestone as remove_milestone_service,
+)
 
 S = Milestone.Status
 
@@ -66,9 +76,11 @@ def project_join(request, code):
         if not request.user.is_freelancer:
             messages.error(request, "Only freelancer accounts can join a project.")
         else:
-            claimed = Project.objects.filter(pk=project.pk, freelancer__isnull=True).update(
-                freelancer_id=request.user.pk, updated_at=timezone.now()
-            )
+            claimed = Project.objects.filter(
+                pk=project.pk,
+                freelancer__isnull=True,
+                status__in=[Project.Status.DRAFT, Project.Status.ACTIVE],
+            ).update(freelancer_id=request.user.pk, updated_at=timezone.now())
             if claimed:
                 messages.success(request, f"You joined “{project.title}”.")
                 return redirect(project)
@@ -77,8 +89,59 @@ def project_join(request, code):
             if project.freelancer_id == request.user.pk:
                 messages.info(request, "You have already joined this project.")
                 return redirect(project)
-            messages.error(request, "This project already has a freelancer.")
+            messages.error(request, "This project is unavailable or already has a freelancer.")
     return render(request, "projects/join.html", {"project": project})
+
+
+@login_required
+@require_POST
+def project_cancel(request, pk):
+    project = get_object_or_404(Project, pk=pk)
+    if not request.user.is_client or project.client_id != request.user.pk:
+        raise PermissionDenied
+    try:
+        cancel_project_service(project.pk, request.user)
+    except ValueError as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(
+            request, "Project cancelled. Its milestone and payment history was preserved."
+        )
+    return redirect(project)
+
+
+@login_required
+@require_POST
+def project_withdraw(request, pk):
+    project = get_object_or_404(Project, pk=pk)
+    if not request.user.is_freelancer or project.freelancer_id != request.user.pk:
+        raise PermissionDenied
+    try:
+        withdraw_from_project(project.pk, request.user)
+    except ValueError as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(request, "You left the project before funding or work began.")
+        return redirect("dashboard")
+    return redirect(project)
+
+
+@login_required
+@require_POST
+def milestone_remove(request, pk):
+    milestone = get_object_or_404(Milestone.objects.select_related("project"), pk=pk)
+    if not request.user.is_client or milestone.project.client_id != request.user.pk:
+        raise PermissionDenied
+    try:
+        deleted = remove_milestone_service(milestone.pk, request.user)
+    except ValueError as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(
+            request,
+            "Milestone removed." if deleted else "Milestone cancelled to preserve its history.",
+        )
+    return redirect(milestone.project)
 
 
 def _card(request, m):

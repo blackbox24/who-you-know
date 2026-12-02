@@ -7,11 +7,23 @@
   <p class="mt-1 text-slate-600">{{ project.description }}</p>
   <p class="mt-2 text-sm">Client: <strong>{{ project.client }}</strong> · Freelancer: <strong>{{ project.freelancer|default:"not joined yet" }}</strong> · Total: <strong>{{ project.total_amount|money:project.currency }}</strong></p>
 </div>
-{% if user == project.client and not project.freelancer %}
+{% if user == project.client and not project.freelancer and project.status != 'cancelled' and project.status != 'completed' %}
 <div class="mb-6 rounded-xl border border-dashed border-emerald-400 bg-emerald-50 p-4" x-data="{copied:false}">
   <p class="text-sm font-medium">Invite your freelancer with this link:</p>
   <div class="mt-2 flex gap-2"><input readonly value="{{ invite_url }}" class="flex-1 rounded-lg border px-3 py-2 font-mono text-xs">
   <button class="rounded-lg bg-emerald-700 px-3 text-sm text-white" @click="navigator.clipboard.writeText('{{ invite_url }}'); copied=true" x-text="copied ? 'Copied' : 'Copy'"></button></div>
+</div>
+{% endif %}
+{% if project.status != 'cancelled' and project.status != 'completed' %}
+<div class="mb-6 flex flex-wrap items-center gap-3">
+  {% if user == project.client %}
+  <form method="post" action="{% url 'projects:cancel' project.pk %}">{% csrf_token %}<button class="rounded-lg border border-red-300 px-4 py-2 text-sm text-red-700">Cancel project</button></form>
+  {% elif user == project.freelancer %}
+  <form method="post" action="{% url 'projects:withdraw' project.pk %}">{% csrf_token %}<button class="rounded-lg border border-amber-300 px-4 py-2 text-sm text-amber-800">Withdraw from project</button></form>
+  {% endif %}
+  {% if user == project.client or user == project.freelancer %}
+  <p class="text-xs text-slate-500">Available only before any milestone is funded or work is submitted. Existing payment history is preserved.</p>
+  {% endif %}
 </div>
 {% endif %}
 {% if payout_mode != "paystack" %}<p class="mb-4 text-xs text-amber-700">Demo mode: funding uses real Paystack test checkout; payouts are simulated.</p>{% endif %}

@@ -4,6 +4,10 @@
   <p class="text-sm text-slate-500">{{ project.client }} invited you to</p>
   <h1 class="mt-1 text-xl font-bold">{{ project.title }}</h1>
   <p class="mt-2 text-sm text-slate-600">{{ project.milestones.count }} milestones · {{ project.total_amount|money:project.currency }}</p>
+  {% if project.status == 'cancelled' or project.status == 'completed' %}
+  <p class="mt-6 text-sm text-slate-600">This project is no longer accepting freelancers.</p>
+  {% else %}
   <form method="post" class="mt-6">{% csrf_token %}<button class="w-full rounded-lg bg-emerald-700 py-2.5 font-semibold text-white">Join project</button></form>
+  {% endif %}
 </div>
 {% endblock %}

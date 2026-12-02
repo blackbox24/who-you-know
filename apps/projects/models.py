@@ -64,10 +64,11 @@ class Milestone(models.Model):
         RELEASED = "released", "Paid out"
         DISPUTED = "disputed", "Disputed (frozen)"
         REFUNDED = "refunded", "Refunded"
+        CANCELLED = "cancelled", "Cancelled"
 
     # Allowed state transitions. Anything not listed is rejected by services.transition().
     TRANSITIONS = {
-        Status.PENDING_FUNDING: {Status.FUNDED},
+        Status.PENDING_FUNDING: {Status.FUNDED, Status.CANCELLED},
         Status.FUNDED: {Status.SUBMITTED, Status.DISPUTED, Status.REFUNDED},
         Status.SUBMITTED: {
             Status.APPROVED,
@@ -79,6 +80,7 @@ class Milestone(models.Model):
         Status.DISPUTED: {Status.APPROVED, Status.REFUNDED, Status.FUNDED},
         Status.RELEASED: {Status.APPROVED},  # payout reversal restores funds to escrow
         Status.REFUNDED: set(),
+        Status.CANCELLED: set(),
     }
 
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="milestones")
