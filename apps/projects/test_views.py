@@ -208,6 +208,27 @@ class ProjectJoinViewTests(TestCase):
             role=User.Role.FREELANCER,
         )
 
+    def test_invitation_page_shows_project_scope_and_accept_action(self):
+        freelancer = self.make_freelancer("invited-freelancer")
+        self.project.description = "Build a responsive brand website."
+        self.project.save(update_fields=["description"])
+        Milestone.objects.create(
+            project=self.project,
+            title="Homepage design",
+            description="Deliver desktop and mobile layouts.",
+            amount=25000,
+        )
+        self.client.force_login(freelancer)
+
+        response = self.client.get(self.join_url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Project invitation")
+        self.assertContains(response, "Build a responsive brand website.")
+        self.assertContains(response, "Homepage design")
+        self.assertContains(response, "GHS 250.00")
+        self.assertContains(response, "Accept invitation and join")
+
     def test_login_is_required_to_view_or_join_project(self):
         response = self.client.get(self.join_url)
         self.assertEqual(response.status_code, 302)
@@ -234,6 +255,10 @@ class ProjectJoinViewTests(TestCase):
         self.project.freelancer = existing_freelancer
         self.project.save(update_fields=["freelancer"])
         self.client.force_login(other_freelancer)
+
+        page = self.client.get(self.join_url)
+        self.assertContains(page, "Freelancer already assigned")
+        self.assertNotContains(page, "Accept invitation and join")
 
         response = self.client.post(self.join_url)
 
@@ -271,6 +296,10 @@ class ProjectJoinViewTests(TestCase):
         self.project.save(update_fields=["status"])
         self.client.force_login(freelancer)
 
+        page = self.client.get(self.join_url)
+        self.assertContains(page, "This project is closed")
+        self.assertNotContains(page, "Accept invitation and join")
+
         response = self.client.post(self.join_url)
 
         self.project.refresh_from_db()
@@ -279,6 +308,10 @@ class ProjectJoinViewTests(TestCase):
 
     def test_non_freelancer_cannot_claim_project(self):
         self.client.force_login(self.client_user)
+
+        page = self.client.get(self.join_url)
+        self.assertContains(page, "Freelancer account required")
+        self.assertNotContains(page, "Accept invitation and join")
 
         response = self.client.post(self.join_url)
 

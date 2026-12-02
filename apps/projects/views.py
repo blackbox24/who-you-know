@@ -113,7 +113,10 @@ def project_detail(request, pk):
 
 @login_required
 def project_join(request, code):
-    project = get_object_or_404(Project, invite_code=code)
+    project = get_object_or_404(
+        Project.objects.select_related("client", "freelancer").prefetch_related("milestones"),
+        invite_code=code,
+    )
     if request.method == "POST":
         if not request.user.is_freelancer:
             messages.error(request, "Only freelancer accounts can join a project.")
