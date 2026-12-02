@@ -1,10 +1,12 @@
 import hashlib
 import hmac
 import json
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from unittest import mock
 
-from django.db import IntegrityError, transaction
-from django.test import TestCase, override_settings
+from django.db import IntegrityError, close_old_connections, connection, transaction
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 
 from apps.accounts.models import PayoutAccount, User
@@ -28,7 +30,7 @@ class EscrowFlowTests(TestCase):
     def setUp(self):
         self.client_user = User.objects.create_user("ama", "ama@x.com", "pw12345!x", role="client")
         self.free = User.objects.create_user("kofi", "kofi@x.com", "pw12345!x", role="freelancer")
-        PayoutAccount.objects.create(
+        self.payout_account = PayoutAccount.objects.create(
             user=self.free,
             kind="mobile_money",
             bank_code="MTN",
@@ -62,6 +64,8 @@ class EscrowFlowTests(TestCase):
 
     def test_full_flow_fund_submit_approve_release(self):
         txn = self._fund()
+        self.assertEqual(txn.initiated_by, self.client_user)
+        self.assertEqual(txn.paystack_access_code, "ac")
         r = self._webhook(
             {
                 "event": "charge.success",
@@ -220,11 +224,17 @@ class EscrowFlowTests(TestCase):
         )
         transition(self.m.pk, S.SUBMITTED)
         transition(self.m.pk, S.APPROVED)
+        self.payout_account.paystack_recipient_code = "RCP_test"
+        self.payout_account.save(update_fields=["paystack_recipient_code"])
         with mock.patch(
             "apps.payments.paystack.initiate_transfer",
             return_value={"transfer_code": "TRF_1", "id": 5, "status": "pending"},
         ):
-            payout = services.release_milestone(self.m.pk)
+            payout = services.release_milestone(self.m.pk, actor=self.client_user)
+        self.assertEqual(payout.initiated_by, self.client_user)
+        self.assertEqual(payout.payout_account, self.payout_account)
+        self.assertEqual(payout.payout_recipient_code, "RCP_test")
+        self.assertEqual(payout.paystack_transfer_code, "TRF_1")
         self._webhook(
             {
                 "event": "transfer.failed",
@@ -244,12 +254,107 @@ class EscrowFlowTests(TestCase):
         self.client.post(reverse("disputes:raise", args=[self.m.pk]), {"reason": "Not delivered"})
         self.m.refresh_from_db()
         self.assertEqual(self.m.status, S.DISPUTED)
-        services.refund_milestone(self.m.pk)
+        refund = services.refund_milestone(self.m.pk, actor=self.client_user)
+        self.assertEqual(refund.initiated_by, self.client_user)
         self.m.refresh_from_db()
         self.assertEqual(self.m.status, S.REFUNDED)
         self.assertEqual(self.m.escrow_balance, 0)
+
+    def test_payout_rejects_mismatched_account_currency(self):
+        txn = self._fund()
+        services.confirm_funding(
+            txn.reference, {"status": "success", "amount": 50000, "currency": "GHS"}
+        )
+        transition(self.m.pk, S.SUBMITTED)
+        transition(self.m.pk, S.APPROVED)
+        self.payout_account.currency = "NGN"
+        self.payout_account.save(update_fields=["currency"])
+
+        with self.assertRaisesMessage(ValueError, "currency does not match"):
+            services.release_milestone(self.m.pk)
+
+        self.m.refresh_from_db()
+        self.assertEqual(self.m.status, S.APPROVED)
+        self.assertFalse(Transaction.objects.filter(kind=Transaction.Kind.PAYOUT).exists())
+
+    def test_paystack_recipient_code_is_unique_but_blank_codes_are_allowed(self):
+        self.payout_account.paystack_recipient_code = "RCP_unique"
+        self.payout_account.save(update_fields=["paystack_recipient_code"])
+
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            other_user = User.objects.create_user("other", "other@example.com", "password")
+            PayoutAccount.objects.create(
+                user=other_user,
+                kind=PayoutAccount.Kind.MOBILE_MONEY,
+                bank_code="MTN",
+                account_number="0550000000",
+                account_name="Other Freelancer",
+                paystack_recipient_code="RCP_unique",
+            )
+
+        other_user = User.objects.create_user("another", "another@example.com", "password")
+        PayoutAccount.objects.create(
+            user=other_user,
+            kind=PayoutAccount.Kind.MOBILE_MONEY,
+            bank_code="MTN",
+            account_number="0550000001",
+            account_name="Another Freelancer",
+        )
 
     def test_other_users_cannot_view_project(self):
         stranger = User.objects.create_user("x", "x@x.com", "pw12345!x")
         self.client.force_login(stranger)
         self.assertEqual(self.client.get(self.project.get_absolute_url()).status_code, 403)
+
+
+class FundingConcurrencyTests(TransactionTestCase):
+    def setUp(self):
+        self.client_user = User.objects.create_user(
+            "concurrent-client", "concurrent@example.com", "pw12345!x", role="client"
+        )
+        project = Project.objects.create(client=self.client_user, title="Concurrent funding")
+        self.milestone = Milestone.objects.create(project=project, title="Work", amount=10000)
+
+    def test_concurrent_funding_attempts_create_one_pending_transaction(self):
+        if connection.vendor != "postgresql":
+            self.skipTest("Row-lock concurrency is validated on PostgreSQL in CI")
+
+        barrier = Barrier(2)
+
+        def start_funding():
+            close_old_connections()
+            try:
+                milestone = Milestone.objects.get(pk=self.milestone.pk)
+                client = User.objects.get(pk=self.client_user.pk)
+                barrier.wait(timeout=10)
+                try:
+                    url = services.start_funding(milestone, client)
+                    return "started", url
+                except ValueError as exc:
+                    return "rejected", str(exc)
+            finally:
+                close_old_connections()
+
+        with (
+            mock.patch(
+                "apps.payments.paystack.initialize_transaction",
+                return_value={
+                    "authorization_url": "https://checkout.paystack.com/concurrent",
+                    "access_code": "concurrent-code",
+                },
+            ) as initialize,
+            ThreadPoolExecutor(max_workers=2) as executor,
+        ):
+            results = list(executor.map(lambda _: start_funding(), range(2)))
+
+        self.assertEqual(sum(result[0] == "started" for result in results), 1)
+        self.assertEqual(sum(result[0] == "rejected" for result in results), 1)
+        self.assertEqual(initialize.call_count, 1)
+        self.assertEqual(
+            Transaction.objects.filter(
+                milestone=self.milestone,
+                kind=Transaction.Kind.FUNDING,
+                status=Transaction.Status.PENDING,
+            ).count(),
+            1,
+        )

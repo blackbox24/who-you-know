@@ -1,5 +1,6 @@
 import uuid
 
+from django.conf import settings
 from django.db import models
 from django.db.models import Q
 
@@ -25,6 +26,21 @@ class Transaction(models.Model):
     milestone = models.ForeignKey(
         "projects.Milestone", on_delete=models.PROTECT, related_name="transactions"
     )
+    initiated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="initiated_transactions",
+    )
+    payout_account = models.ForeignKey(
+        "accounts.PayoutAccount",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="transactions",
+    )
+    payout_recipient_code = models.CharField(max_length=50, blank=True)
     kind = models.CharField(max_length=10, choices=Kind.choices)
     status = models.CharField(
         max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True
@@ -34,9 +50,8 @@ class Transaction(models.Model):
     amount = models.PositiveBigIntegerField(help_text="Minor units")
     currency = models.CharField(max_length=3, default="GHS")
     paystack_id = models.CharField(max_length=50, blank=True)
-    paystack_code = models.CharField(
-        max_length=50, blank=True, help_text="transfer_code / access_code"
-    )
+    paystack_access_code = models.CharField(max_length=50, blank=True)
+    paystack_transfer_code = models.CharField(max_length=50, blank=True)
     fees = models.PositiveBigIntegerField(default=0)
     simulated = models.BooleanField(default=False)
     gateway_response = models.JSONField(default=dict, blank=True)

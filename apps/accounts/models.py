@@ -40,7 +40,7 @@ class PayoutAccount(models.Model):
     account_number = models.CharField(max_length=30)
     account_name = models.CharField(max_length=150)
     currency = models.CharField(max_length=3, default="GHS")
-    paystack_recipient_code = models.CharField(max_length=50, blank=True, db_index=True)
+    paystack_recipient_code = models.CharField(max_length=50, blank=True)
     is_default = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -50,7 +50,12 @@ class PayoutAccount(models.Model):
                 fields=["user"],
                 condition=models.Q(is_default=True),
                 name="one_default_payout_account",
-            )
+            ),
+            models.UniqueConstraint(
+                fields=["paystack_recipient_code"],
+                condition=~models.Q(paystack_recipient_code=""),
+                name="unique_paystack_recipient_code",
+            ),
         ]
 
     def __str__(self):

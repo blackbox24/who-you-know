@@ -15,7 +15,7 @@ class ReadOnly(admin.ModelAdmin):
 class TransactionAdmin(ReadOnly):
     list_display = ("reference", "kind", "status", "amount", "currency", "simulated", "created_at")
     list_filter = ("kind", "status", "simulated")
-    search_fields = ("reference", "paystack_code")
+    search_fields = ("reference", "paystack_access_code", "paystack_transfer_code")
 
 
 @admin.register(LedgerEntry)

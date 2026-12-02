@@ -40,6 +40,7 @@ def start_funding(milestone, client):
                 raise ValueError("A funding attempt is already in progress")
             txn = Transaction.objects.create(
                 milestone=locked_milestone,
+                initiated_by=client,
                 kind=Transaction.Kind.FUNDING,
                 reference=new_reference("VPF"),
                 amount=locked_milestone.amount,
@@ -66,8 +67,8 @@ def start_funding(milestone, client):
         txn.gateway_response = exc.response or {"error": str(exc)}
         txn.save(update_fields=["status", "gateway_response", "updated_at"])
         raise
-    txn.paystack_code = data.get("access_code", "")
-    txn.save(update_fields=["paystack_code", "updated_at"])
+    txn.paystack_access_code = data.get("access_code", "")
+    txn.save(update_fields=["paystack_access_code", "updated_at"])
     return data["authorization_url"]
 
 
@@ -117,10 +118,17 @@ def release_milestone(milestone_id, actor=None):
         account = m.project.freelancer.default_payout_account if m.project.freelancer else None
         if account is None:
             raise ValueError("Freelancer has no payout account")
+        if account.currency != m.project.currency:
+            raise ValueError("Payout account currency does not match the project currency")
+        if settings.PAYOUT_MODE == "paystack" and not account.paystack_recipient_code:
+            raise ValueError("Freelancer payout account has no Paystack recipient")
         if m.escrow_balance < m.amount:
             raise ValueError("Escrow balance is lower than the milestone amount")
         txn = Transaction.objects.create(
             milestone=m,
+            initiated_by=actor,
+            payout_account=account,
+            payout_recipient_code=account.paystack_recipient_code,
             kind=Transaction.Kind.PAYOUT,
             reference=new_reference("VPP"),
             amount=m.amount,
@@ -142,10 +150,16 @@ def release_milestone(milestone_id, actor=None):
     except paystack.PaystackError as exc:
         fail_payout(txn.reference, {"error": str(exc), **exc.response})
         raise
-    Transaction.objects.filter(pk=txn.pk).update(
-        paystack_code=data.get("transfer_code", ""),
-        paystack_id=str(data.get("id", "")),
-        gateway_response=data,
+    txn.paystack_transfer_code = data.get("transfer_code", "")
+    txn.paystack_id = str(data.get("id", ""))
+    txn.gateway_response = data
+    txn.save(
+        update_fields=[
+            "paystack_transfer_code",
+            "paystack_id",
+            "gateway_response",
+            "updated_at",
+        ]
     )
     # Final state arrives via transfer.success / transfer.failed webhooks.
     return txn
@@ -218,6 +232,7 @@ def refund_milestone(milestone_id, actor=None, note=""):
         raise ValueError("No successful funding to refund")
     txn = Transaction.objects.create(
         milestone=m,
+        initiated_by=actor,
         kind=Transaction.Kind.REFUND,
         reference=new_reference("VPX"),
         amount=m.escrow_balance,

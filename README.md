@@ -30,15 +30,17 @@ Events handled: `charge.success`, `transfer.success`, `transfer.failed`, `transf
 
 ## Run locally
 ```bash
-pip install -r requirements.txt
+uv sync --all-groups
 npm install && npm run css        # builds static/css/app.css (Tailwind)
 cp .env.example .env              # add your Paystack test keys, then export them
-python manage.py migrate
-python manage.py createsuperuser  # admin resolves disputes
-python manage.py runserver
-python manage.py test apps
+uv run python manage.py migrate
+uv run python manage.py createsuperuser  # admin resolves disputes
+uv run python manage.py runserver
+uv run pytest
 ```
 To receive webhooks locally, expose port 8000 (for example with ngrok) and set the webhook URL in Paystack to `https://<host>/payments/webhooks/paystack/`.
+
+GitHub Actions runs linting, Django checks, migrations, and the test suite against PostgreSQL.
 
 ## Deploy (Render / Railway)
 Set `DATABASE_URL`, `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=False`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, `SITE_URL`, and the Paystack keys. The build command is `pip install -r requirements.txt && python manage.py collectstatic --noinput` and the start command is in the `Procfile`. Commit `static/css/app.css` so the host doesn't need Node.
