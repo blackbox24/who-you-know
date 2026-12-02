@@ -47,6 +47,7 @@ class DashboardShellTests(TestCase):
         self.assertContains(response, "profile-avatar.svg")
         self.assertContains(response, 'action="/logout/"')
         self.assertEqual(response.content.count(reverse("projects:create").encode()), 1)
+        self.assertContains(response, reverse("projects:list"))
         self.assertContains(response, 'class="app-shell flex h-screen min-h-0 overflow-hidden')
         self.assertContains(
             response,
