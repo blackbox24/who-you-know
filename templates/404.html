@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}Page not found · Who You Know{% endblock %}
+{% block content %}
+  {% include "partials/error_page.html" with code="404" heading="We couldn’t find that page." message="The link may be outdated, or the page may have moved. Let’s get you back on track." status_label="ROUTE NOT FOUND" illustration_description="A floating 3D Who You Know card showing error 404, with orbiting connection shapes." %}
+{% endblock %}

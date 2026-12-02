@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}Access restricted · Who You Know{% endblock %}
+{% block content %}
+  {% include "partials/error_page.html" with code="403" heading="This page isn’t available to this account." message="You don’t have permission to view this page. Sign in with an account that has access, or return to the home page." status_label="ACCESS RESTRICTED" illustration_description="A floating 3D Who You Know card showing error 403, with orbiting connection shapes." %}
+{% endblock %}

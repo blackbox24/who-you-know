@@ -17,6 +17,8 @@ class HomePageTests(TestCase):
         self.assertContains(response, 'id="about"')
         self.assertContains(response, 'id="testimonials"')
         self.assertContains(response, 'id="faq"')
+        self.assertContains(response, 'id="footer"')
+        self.assertContains(response, "site-footer__transition")
         self.assertContains(response, "What if I leave checkout without paying")
         self.assertContains(response, "Does Who You Know guarantee or insure funds?")
         self.assertEqual(response.content.count(b'class="faq-item"'), 18)
@@ -25,3 +27,9 @@ class HomePageTests(TestCase):
         response = self.client.get(reverse("home"))
 
         self.assertContains(response, "We’re not publishing made-up success stories.")
+
+    def test_header_uses_brand_mark_and_favicon(self):
+        response = self.client.get(reverse("home"))
+
+        self.assertContains(response, 'aria-label="Who You Know home"')
+        self.assertContains(response, "images/who-you-know-mark.svg")

@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}Bad request · Who You Know{% endblock %}
+{% block content %}
+  {% include "partials/error_page.html" with code="400" heading="That request didn’t come through clearly." message="We couldn’t understand that request. Check the address and try again, or head back to the home page." status_label="CHECK THE ADDRESS" illustration_description="A floating 3D Who You Know card showing error 400, with orbiting connection shapes." %}
+{% endblock %}

@@ -1,0 +1,38 @@
+<section class="error-page">
+  <div class="error-page__copy">
+    <p class="mb-4 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-white px-3 py-1.5 text-xs font-bold uppercase tracking-[0.16em] text-emerald-800">
+      <span class="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true"></span>
+      Who You Know · {{ code }}
+    </p>
+    <h1 class="max-w-xl text-4xl font-black leading-tight tracking-tight text-slate-950 sm:text-5xl">{{ heading }}</h1>
+    <p class="mt-5 max-w-xl text-lg leading-8 text-slate-600">{{ message }}</p>
+    <div class="mt-8 flex flex-wrap items-center gap-3">
+      <a href="{% url 'home' %}" class="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-5 py-3 font-bold text-white shadow-lg shadow-emerald-900/15 transition hover:-translate-y-0.5 hover:bg-emerald-800 focus:outline-none focus:ring-4 focus:ring-emerald-200">
+        Back to home <span aria-hidden="true">→</span>
+      </a>
+      {% if code == "404" %}
+        <a href="{% url 'home' %}#faq" class="rounded-xl border border-slate-300 bg-white px-5 py-3 font-semibold text-slate-800 transition hover:border-emerald-400 hover:text-emerald-800">Browse FAQs</a>
+      {% elif user.is_authenticated %}
+        <a href="{% url 'dashboard' %}" class="rounded-xl border border-slate-300 bg-white px-5 py-3 font-semibold text-slate-800 transition hover:border-emerald-400 hover:text-emerald-800">Go to dashboard</a>
+      {% else %}
+        <a href="{% url 'login' %}" class="rounded-xl border border-slate-300 bg-white px-5 py-3 font-semibold text-slate-800 transition hover:border-emerald-400 hover:text-emerald-800">Log in</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="error-scene" role="img" aria-label="{{ illustration_description }}">
+    <div class="error-scene__halo"></div>
+    <div class="error-scene__orbit error-scene__orbit--one"></div>
+    <div class="error-scene__orbit error-scene__orbit--two"></div>
+    <div class="error-scene__card">
+      <span class="error-scene__brand">WHO YOU KNOW</span>
+      <strong class="error-scene__code">{{ code }}</strong>
+      <span class="error-scene__rule"></span>
+      <span class="error-scene__caption">{{ status_label }}</span>
+    </div>
+    <span class="error-scene__chip error-scene__chip--top" aria-hidden="true">✦ &nbsp; FINDING YOUR WAY</span>
+    <span class="error-scene__chip error-scene__chip--bottom" aria-hidden="true">↗ &nbsp; YOU CAN START AGAIN</span>
+    <span class="error-scene__spark error-scene__spark--one" aria-hidden="true">✦</span>
+    <span class="error-scene__spark error-scene__spark--two" aria-hidden="true">✧</span>
+  </div>
+</section>

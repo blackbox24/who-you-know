@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}Something went wrong · Who You Know{% endblock %}
+{% block content %}
+  {% include "partials/error_page.html" with code="500" heading="Something went wrong on our side." message="We hit an unexpected error while loading this page. Please try again in a little while, or head back to the home page." status_label="WE’RE ON IT" illustration_description="A floating 3D Who You Know card showing error 500, with orbiting connection shapes." %}
+{% endblock %}
