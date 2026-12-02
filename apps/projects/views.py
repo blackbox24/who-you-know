@@ -15,6 +15,7 @@ from .forms import MilestoneFormSet, ProjectForm, SubmitWorkForm
 from .models import Milestone, Project
 from .services import (
     InvalidTransitionError,
+    can_close_project,
     transition,
     withdraw_from_project,
 )
@@ -65,6 +66,10 @@ def project_detail(request, pk):
     )
     for milestone in milestones:
         milestone.client_fee_quote = calculate_client_surcharge(milestone.amount, project.currency)
+    close_allowed = (
+        request.user in (project.client, project.freelancer)
+        and can_close_project(project, milestones)
+    )
     return render(
         request,
         "projects/detail.html",
@@ -73,6 +78,7 @@ def project_detail(request, pk):
             "milestones": milestones,
             "invite_url": request.build_absolute_uri(f"/projects/join/{project.invite_code}/"),
             "payout_mode": settings.PAYOUT_MODE,
+            "can_close_project": close_allowed,
         },
     )
 

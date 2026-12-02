@@ -10,6 +10,50 @@ from apps.projects.models import ActivityLog, Milestone, Project
 
 
 @override_settings(
+    CLIENT_FEE_SCHEDULE={"GHS": (100, 25, 0)},
+    STORAGES={
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
+)
+class ProjectDetailTests(TestCase):
+    def setUp(self):
+        self.client_user = User.objects.create_user(
+            username="client",
+            email="client@example.com",
+            password="test-password",
+            role=User.Role.CLIENT,
+        )
+        self.project = Project.objects.create(client=self.client_user, title="Portfolio site")
+        self.milestone = Milestone.objects.create(
+            project=self.project,
+            title="Design",
+            amount=10000,
+        )
+        self.client.force_login(self.client_user)
+
+    def test_project_detail_shows_summary_and_available_close_action(self):
+        response = self.client.get(self.project.get_absolute_url())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Project value")
+        self.assertContains(response, "Milestones")
+        self.assertContains(response, "Cancel project")
+
+    def test_project_detail_hides_close_action_after_funding(self):
+        self.milestone.status = Milestone.Status.FUNDED
+        self.milestone.save(update_fields=["status"])
+
+        response = self.client.get(self.project.get_absolute_url())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "Cancel project")
+        self.assertContains(response, "Closing is locked while payment, work, or dispute history")
+        self.assertContains(response, '<textarea name="reason"')
+        self.assertContains(response, "resize-y")
+
+
+@override_settings(
     STORAGES={
         "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
         "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},

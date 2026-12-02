@@ -99,6 +99,14 @@ def _assert_project_can_close(project, milestones):
         raise ValueError("Resolve the project's dispute before closing it")
 
 
+def can_close_project(project, milestones):
+    try:
+        _assert_project_can_close(project, milestones)
+    except ValueError:
+        return False
+    return True
+
+
 def _cancel_if_no_active_milestones(project):
     statuses = set(project.milestones.values_list("status", flat=True))
     terminal = {Milestone.Status.RELEASED, Milestone.Status.REFUNDED, Milestone.Status.CANCELLED}

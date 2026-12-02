@@ -1,64 +1,123 @@
 {% load money %}
-<div id="milestone-{{ m.pk }}" class="rounded-xl border bg-white p-5">
-  <div class="flex flex-wrap items-start justify-between gap-2">
-    <div><p class="text-xs text-slate-500">Milestone {{ m.order }}{% if m.due_date %} · due {{ m.due_date }}{% endif %}</p>
-      <h3 class="font-semibold">{{ m.title }}</h3>
-      {% if m.description %}<p class="text-sm text-slate-600">{{ m.description }}</p>{% endif %}</div>
-    <div class="text-right"><p class="font-bold">{{ m.amount|money:project.currency }}</p>
-      {% if m.client_fee_quote %}<p class="text-xs text-slate-500">Client fee {{ m.client_fee_quote|money:project.currency }} · total {{ m.amount|add:m.client_fee_quote|money:project.currency }}</p>{% endif %}
-      <span class="inline-block rounded-full px-2 py-0.5 text-xs font-medium
-        {% if m.status == 'released' %}bg-emerald-100 text-emerald-800{% elif m.status == 'disputed' %}bg-red-100 text-red-800{% elif m.status == 'pending_funding' or m.status == 'cancelled' or m.status == 'refunded' %}bg-slate-100 text-slate-700{% else %}bg-sky-100 text-sky-800{% endif %}">{{ m.get_status_display }}</span></div>
-  </div>
-  {% if m.submission_note %}<div class="mt-3 rounded-lg bg-slate-50 p-3 text-sm"><p class="text-xs font-semibold text-slate-500">Delivery note</p>{{ m.submission_note|linebreaksbr }}{% if m.submission_link %}<br><a class="text-emerald-700 underline" href="{{ m.submission_link }}" target="_blank" rel="noopener">View work</a>{% endif %}</div>{% endif %}
-  {% if m.review_note and m.status == 'funded' %}<p class="mt-2 text-sm text-amber-700">Changes requested: {{ m.review_note }}</p>{% endif %}
-  {% for dispute in m.disputes.all %}
-    {% if dispute.status == 'open' %}
-      <div class="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm">
-        <p><strong>Dispute:</strong> {{ dispute.reason }}</p>
-        {% if dispute.response_note %}<p class="mt-2"><strong>Response:</strong> {{ dispute.response_note }}</p>{% endif %}
-        {% if user != dispute.raised_by and not dispute.responded_at %}
-          <form method="post" action="{% url 'disputes:respond' dispute.pk %}" class="mt-3 flex gap-2">{% csrf_token %}
-            <textarea name="response_note" required maxlength="5000" placeholder="Your response (within 7 days)" class="min-w-0 flex-1 rounded-lg border px-3 py-2 text-sm"></textarea>
-            <button class="rounded-lg bg-red-700 px-3 py-2 text-white">Respond</button>
-          </form>
-        {% endif %}
-        {% if user.is_staff %}
-          <div class="mt-3 flex flex-wrap gap-3 border-t border-red-200 pt-3">
-            <form method="post" action="{% url 'disputes:resolve' dispute.pk 'release' %}" class="flex flex-wrap gap-2">{% csrf_token %}
-              <input name="note" required placeholder="Resolution note" class="rounded-lg border px-3 py-2 text-sm">
-              <button class="rounded-lg bg-emerald-700 px-3 py-2 text-white">Release to freelancer</button>
-            </form>
-            <form method="post" action="{% url 'disputes:resolve' dispute.pk 'refund' %}" class="flex flex-wrap gap-2">{% csrf_token %}
-              <input name="note" required placeholder="Resolution note" class="rounded-lg border px-3 py-2 text-sm">
-              <label class="flex items-center gap-1 text-xs"><input type="checkbox" name="refund_client_fee" value="yes"> include client fee</label>
-              <button class="rounded-lg bg-red-700 px-3 py-2 text-white">Refund client</button>
-            </form>
-          </div>
+<article id="milestone-{{ m.pk }}" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+  <div class="p-4 sm:p-6">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div class="flex min-w-0 items-start gap-3">
+        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-sm font-bold text-emerald-800">{{ m.order|stringformat:"02d" }}</span>
+        <div class="min-w-0">
+          <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            Milestone {{ m.order }}{% if m.due_date %}<span class="mx-1 text-slate-300">·</span>Due {{ m.due_date|date:"M j, Y" }}{% endif %}
+          </p>
+          <h3 class="mt-1 break-words text-lg font-bold text-slate-950">{{ m.title }}</h3>
+          {% if m.description %}<p class="mt-1 whitespace-pre-line text-sm leading-6 text-slate-600">{{ m.description }}</p>{% endif %}
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 sm:shrink-0 sm:flex-col sm:items-end sm:border-0 sm:pt-0">
+        <div class="sm:text-right">
+          <p class="text-lg font-black tracking-tight text-slate-950">{{ m.amount|money:project.currency }}</p>
+          {% if m.client_fee_quote %}<p class="mt-0.5 text-xs text-slate-500">Client fee {{ m.client_fee_quote|money:project.currency }} · total {{ m.amount|add:m.client_fee_quote|money:project.currency }}</p>{% endif %}
+        </div>
+        <span class="inline-flex min-h-7 items-center rounded-full px-3 py-1 text-xs font-bold
+          {% if m.status == 'released' %}bg-emerald-100 text-emerald-800
+          {% elif m.status == 'disputed' %}bg-red-100 text-red-800
+          {% elif m.status == 'submitted' %}bg-violet-100 text-violet-800
+          {% elif m.status == 'approved' or m.status == 'releasing' %}bg-amber-100 text-amber-800
+          {% elif m.status == 'cancelled' or m.status == 'refunded' %}bg-slate-100 text-slate-700
+          {% else %}bg-sky-100 text-sky-800{% endif %}">{{ m.get_status_display }}</span>
+      </div>
+    </div>
+
+    {% if m.submission_note %}
+      <div class="mt-4 rounded-xl border border-emerald-100 bg-emerald-50/60 p-4">
+        <p class="text-xs font-bold uppercase tracking-wide text-emerald-800">Work submitted</p>
+        <p class="mt-1 whitespace-pre-line break-words text-sm leading-6 text-slate-700">{{ m.submission_note }}</p>
+        {% if m.submission_link %}
+          <a class="mt-3 inline-flex min-h-10 items-center font-semibold text-emerald-800 underline underline-offset-4 hover:text-emerald-900" href="{{ m.submission_link }}" target="_blank" rel="noopener">Open submitted work <span aria-hidden="true" class="ml-1">↗</span></a>
         {% endif %}
       </div>
     {% endif %}
-  {% endfor %}
+    {% if m.review_note and m.status == 'funded' %}
+      <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
+        <p class="text-xs font-bold uppercase tracking-wide text-amber-800">Changes requested</p>
+        <p class="mt-1 whitespace-pre-line break-words text-sm leading-6 text-amber-950">{{ m.review_note }}</p>
+      </div>
+    {% endif %}
 
-  <div class="mt-4 flex flex-wrap gap-2" id="actions-{{ m.pk }}">
-    {% if user == project.client %}
-      {% if m.status == 'pending_funding' %}
-        <form method="post" action="{% url 'payments:fund' m.pk %}">{% csrf_token %}<button class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">Fund with Paystack</button></form>
-        <form method="post" action="{% url 'projects:remove_milestone' m.pk %}">{% csrf_token %}<button class="rounded-lg border border-red-300 px-4 py-2 text-sm text-red-700">Remove milestone</button></form>
-      {% elif m.status == 'submitted' %}
-        <button hx-post="{% url 'projects:review' m.pk 'approve' %}" hx-target="#milestone-{{ m.pk }}" hx-swap="outerHTML" hx-confirm="Approve and release {{ m.amount|money:project.currency }}?" class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">Approve &amp; release</button>
-        <form hx-post="{% url 'projects:review' m.pk 'changes' %}" hx-target="#milestone-{{ m.pk }}" hx-swap="outerHTML" class="flex gap-2"><input name="review_note" placeholder="What needs changing?" class="rounded-lg border px-3 py-2 text-sm"><button class="rounded-lg border px-4 py-2 text-sm">Request changes</button></form>
-      {% elif m.status == 'approved' %}
-        <button hx-post="{% url 'projects:review' m.pk 'retry' %}" hx-target="#milestone-{{ m.pk }}" hx-swap="outerHTML" class="rounded-lg bg-emerald-700 px-4 py-2 text-sm text-white">Retry payout</button>
+    {% for dispute in m.disputes.all %}
+      {% if dispute.status == 'open' %}
+        <section aria-label="Open dispute" class="mt-4 rounded-xl border border-red-200 bg-red-50 p-4">
+          <p class="text-xs font-bold uppercase tracking-wide text-red-800">Funds frozen · dispute open</p>
+          <p class="mt-2 break-words text-sm leading-6 text-red-950"><strong>Reason:</strong> {{ dispute.reason }}</p>
+          {% if dispute.response_note %}<p class="mt-3 break-words text-sm leading-6 text-red-950"><strong>Response:</strong> {{ dispute.response_note }}</p>{% endif %}
+          {% if user != dispute.raised_by and not dispute.responded_at %}
+            <form method="post" action="{% url 'disputes:respond' dispute.pk %}" class="mt-4 flex flex-col gap-2 sm:flex-row">{% csrf_token %}
+              <textarea name="response_note" required maxlength="5000" placeholder="Your response (within 7 days)" aria-label="Your response to the dispute" class="min-h-24 min-w-0 flex-1 rounded-xl border border-red-200 bg-white px-3 py-2 text-sm focus:border-red-400 focus:outline-none focus:ring-2 focus:ring-red-100"></textarea>
+              <button class="min-h-11 rounded-xl bg-red-700 px-4 py-2 text-sm font-bold text-white transition hover:bg-red-800 focus:outline-none focus:ring-4 focus:ring-red-200 sm:self-end">Send response</button>
+            </form>
+          {% endif %}
+          {% if user.is_staff %}
+            <div class="mt-4 space-y-3 border-t border-red-200 pt-4">
+              <form method="post" action="{% url 'disputes:resolve' dispute.pk 'release' %}" class="flex flex-col gap-2 sm:flex-row">{% csrf_token %}
+                <input name="note" required placeholder="Resolution note" aria-label="Release resolution note" class="min-h-11 min-w-0 flex-1 rounded-xl border border-red-200 px-3 py-2 text-sm">
+                <button class="min-h-11 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white">Release to freelancer</button>
+              </form>
+              <form method="post" action="{% url 'disputes:resolve' dispute.pk 'refund' %}" class="flex flex-col gap-2 sm:flex-row sm:items-center">{% csrf_token %}
+                <input name="note" required placeholder="Resolution note" aria-label="Refund resolution note" class="min-h-11 min-w-0 flex-1 rounded-xl border border-red-200 px-3 py-2 text-sm">
+                <label class="inline-flex min-h-10 items-center gap-2 text-xs text-red-900"><input type="checkbox" name="refund_client_fee" value="yes" class="rounded border-red-300"> Include client fee</label>
+                <button class="min-h-11 rounded-xl bg-red-700 px-4 py-2 text-sm font-bold text-white">Refund client</button>
+              </form>
+            </div>
+          {% endif %}
+        </section>
       {% endif %}
-    {% elif user == project.freelancer and m.status == 'funded' %}
-      <button hx-get="{% url 'projects:submit' m.pk %}" hx-target="#actions-{{ m.pk }}" class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">Submit work</button>
-    {% endif %}
-    {% if m.status == 'funded' or m.status == 'submitted' %}
-      <details class="text-sm"><summary class="cursor-pointer py-2 text-red-700">Raise dispute</summary>
-        <form method="post" action="{% url 'disputes:raise' m.pk %}" class="mt-2 flex gap-2">{% csrf_token %}<input name="reason" required placeholder="Describe the problem" class="rounded-lg border px-3 py-2"><button class="rounded-lg bg-red-600 px-3 py-2 text-white">Freeze funds</button></form></details>
-    {% endif %}
+    {% endfor %}
+
+    <div class="mt-5 flex flex-col gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:flex-wrap" id="actions-{{ m.pk }}">
+      {% if user == project.client %}
+        {% if m.status == 'pending_funding' %}
+          <form method="post" action="{% url 'payments:fund' m.pk %}" class="w-full sm:w-auto">{% csrf_token %}
+            <button class="min-h-11 w-full rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white transition hover:bg-emerald-800 focus:outline-none focus:ring-4 focus:ring-emerald-200 sm:w-auto">Fund with Paystack</button>
+          </form>
+          <form method="post" action="{% url 'projects:remove_milestone' m.pk %}" class="w-full sm:w-auto">{% csrf_token %}
+            <button class="min-h-11 w-full rounded-xl border border-red-200 px-4 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-50 sm:w-auto">Remove milestone</button>
+          </form>
+        {% elif m.status == 'submitted' %}
+          <button type="button" hx-post="{% url 'projects:review' m.pk 'approve' %}" hx-target="#milestone-{{ m.pk }}" hx-swap="outerHTML" hx-confirm="Approve and release {{ m.amount|money:project.currency }}?" class="min-h-11 w-full rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white transition hover:bg-emerald-800 sm:w-auto">Approve &amp; release</button>
+          <form hx-post="{% url 'projects:review' m.pk 'changes' %}" hx-target="#milestone-{{ m.pk }}" hx-swap="outerHTML" class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+            <input name="review_note" placeholder="What needs changing?" aria-label="Requested changes" class="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm">
+            <button class="min-h-11 rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Request changes</button>
+          </form>
+        {% elif m.status == 'approved' %}
+          <button type="button" hx-post="{% url 'projects:review' m.pk 'retry' %}" hx-target="#milestone-{{ m.pk }}" hx-swap="outerHTML" class="min-h-11 w-full rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white sm:w-auto">Retry payout</button>
+        {% endif %}
+      {% elif user == project.freelancer and m.status == 'funded' %}
+        <button type="button" hx-get="{% url 'projects:submit' m.pk %}" hx-target="#actions-{{ m.pk }}" class="min-h-11 w-full rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white transition hover:bg-emerald-800 sm:w-auto">Submit work</button>
+      {% endif %}
+      {% if m.status == 'funded' or m.status == 'submitted' %}
+        <details class="w-full text-sm">
+          <summary class="flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl border border-red-200 px-4 py-2 font-semibold text-red-700 transition hover:bg-red-50 sm:w-fit">Raise a dispute</summary>
+          <form method="post" action="{% url 'disputes:raise' m.pk %}" class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">{% csrf_token %}
+            <textarea name="reason" required rows="3" placeholder="Describe the problem" aria-label="Dispute reason" class="min-h-24 min-w-0 flex-1 resize-y rounded-xl border border-red-200 px-3 py-2 focus:border-red-400 focus:outline-none focus:ring-2 focus:ring-red-100"></textarea>
+            <button class="min-h-11 shrink-0 rounded-xl bg-red-700 px-4 py-2 font-bold text-white transition hover:bg-red-800">Freeze funds</button>
+          </form>
+        </details>
+      {% endif %}
+    </div>
+
+    {% with log=m.activity.all|slice:":4" %}
+      {% if log %}
+        <section aria-label="Recent milestone activity" class="mt-4 border-t border-slate-100 pt-4">
+          <p class="mb-3 text-xs font-bold uppercase tracking-wide text-slate-500">Recent activity</p>
+          <ol class="space-y-3">
+            {% for a in log %}
+              <li class="flex gap-3 text-xs leading-5 text-slate-600">
+                <span aria-hidden="true" class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-emerald-500"></span>
+                <span class="min-w-0 break-words"><time datetime="{{ a.created_at|date:'c' }}" class="font-semibold text-slate-700">{{ a.created_at|date:"M j, H:i" }}</time> · {{ a.note|default:a.to_status }}{% if a.actor %} <span class="text-slate-400">by {{ a.actor }}</span>{% endif %}</span>
+              </li>
+            {% endfor %}
+          </ol>
+        </section>
+      {% endif %}
+    {% endwith %}
   </div>
-  {% with log=m.activity.all|slice:":4" %}{% if log %}
-  <ul class="mt-4 border-t pt-3 text-xs text-slate-500">{% for a in log %}<li>{{ a.created_at|date:"M j, H:i" }} — {{ a.note|default:a.to_status }}{% if a.actor %} ({{ a.actor }}){% endif %}</li>{% endfor %}</ul>
-  {% endif %}{% endwith %}
-</div>
+</article>
