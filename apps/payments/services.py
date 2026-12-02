@@ -202,7 +202,7 @@ def release_milestone(milestone_id, actor=None):
             amount=txn.amount,
             recipient_code=account.paystack_recipient_code,
             reference=txn.reference,
-            reason=f"VaultPay: {m.title}"[:100],
+            reason=f"Who You Know: {m.title}"[:100],
             currency=txn.currency,
         )
     except paystack.PaystackError as exc:

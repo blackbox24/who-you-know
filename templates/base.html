@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}VaultPay{% endblock %} · Escrow for African freelancers</title>
+  <title>{% block title %}Who You Know{% endblock %} · Projects and payments for freelancers</title>
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   <script src="{% static 'vendor/htmx.min.js' %}"></script>
   <script defer src="{% static 'vendor/alpine.min.js' %}"></script>
@@ -12,7 +12,7 @@
   <nav class="border-b bg-white">
     <div class="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
       <a href="{% url 'home' %}" class="flex items-center gap-2 text-lg font-bold text-emerald-700">
-        <span class="grid h-8 w-8 place-items-center rounded-lg bg-emerald-700 text-white">V</span><span class="hidden sm:inline">VaultPay</span>
+        <span class="grid h-8 w-8 place-items-center rounded-lg bg-emerald-700 text-white">W</span><span class="hidden sm:inline">Who You Know</span>
       </a>
       <div class="flex items-center gap-3 whitespace-nowrap text-sm sm:gap-4">
         {% if user.is_authenticated %}

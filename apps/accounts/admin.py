@@ -5,8 +5,8 @@ from .models import PayoutAccount, User
 
 
 @admin.register(User)
-class VaultUserAdmin(UserAdmin):
-    fieldsets = UserAdmin.fieldsets + (("VaultPay", {"fields": ("role", "phone")}),)
+class WhoYouKnowUserAdmin(UserAdmin):
+    fieldsets = UserAdmin.fieldsets + (("Who You Know", {"fields": ("role", "phone")}),)
     list_display = ("username", "email", "role", "is_staff")
     list_filter = ("role", "is_staff")
 

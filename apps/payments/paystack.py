@@ -1,4 +1,4 @@
-"""Thin Paystack REST client. Only the endpoints VaultPay uses.
+"""Thin Paystack REST client. Only the endpoints Who You Know uses.
 
 Docs: https://paystack.com/docs/api/
 """

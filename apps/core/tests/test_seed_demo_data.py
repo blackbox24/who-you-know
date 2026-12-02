@@ -25,11 +25,13 @@ class SeedDemoDataTests(TestCase):
             self.assertTrue(all(project.milestones.exists() for project in client_projects))
         self.assertIn("Credentials for newly created accounts:", output.getvalue())
 
-        admin_password_hash = User.objects.get(username="vaultpay-admin").password
+        admin_password_hash = User.objects.get(username="who-you-know-admin").password
         call_command("seed_demo_data", stdout=StringIO())
         self.assertEqual(User.objects.count(), 10)
         self.assertEqual(Project.objects.count(), 8)
-        self.assertEqual(User.objects.get(username="vaultpay-admin").password, admin_password_hash)
+        self.assertEqual(
+            User.objects.get(username="who-you-know-admin").password, admin_password_hash
+        )
 
     @override_settings(DEBUG=False)
     def test_command_refuses_to_seed_when_debug_is_disabled(self):

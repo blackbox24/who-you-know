@@ -12,10 +12,10 @@ from apps.projects.models import Milestone, Project
 
 
 @override_settings(
-    DEFAULT_FROM_EMAIL="VaultPay <notices@example.com>",
+    DEFAULT_FROM_EMAIL="Who You Know <notices@example.com>",
     OPS_EMAIL="ops@example.com",
     PAYOUT_MODE="simulated",
-    SITE_URL="https://vaultpay.example",
+    SITE_URL="https://who-you-know.example",
     EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
 )
 class LifecycleNotificationTests(TestCase):

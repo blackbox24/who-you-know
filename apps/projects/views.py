@@ -32,7 +32,7 @@ S = Milestone.Status
 def project_create(request):
     if not request.user.is_client:
         raise PermissionDenied("Only clients create projects")
-    project = Project(client=request.user, currency=settings.VAULTPAY_CURRENCY)
+    project = Project(client=request.user, currency=settings.WHO_YOU_KNOW_CURRENCY)
     form = ProjectForm(request.POST or None, instance=project)
     formset = MilestoneFormSet(request.POST or None, instance=project)
     if request.method == "POST" and form.is_valid() and formset.is_valid():

@@ -1,4 +1,4 @@
-"""VaultPay settings — everything sensitive comes from the environment."""
+"""Who You Know settings — everything sensitive comes from the environment."""
 
 from pathlib import Path
 
@@ -116,7 +116,9 @@ EMAIL_HOST_PASSWORD = config("EMAIL_HOST_PASSWORD", default="")
 EMAIL_USE_TLS = config("EMAIL_USE_TLS", default=not DEBUG, cast=bool)
 EMAIL_USE_SSL = config("EMAIL_USE_SSL", default=False, cast=bool)
 EMAIL_TIMEOUT = config("EMAIL_TIMEOUT", default=20, cast=int)
-DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="VaultPay <no-reply@vaultpay.local>")
+DEFAULT_FROM_EMAIL = config(
+    "DEFAULT_FROM_EMAIL", default="Who You Know <no-reply@who-you-know.local>"
+)
 OPS_EMAIL = config("OPS_EMAIL", default="")
 
 # --- Paystack -------------------------------------------------------------
@@ -125,7 +127,10 @@ PAYSTACK_PUBLIC_KEY = config("PAYSTACK_PUBLIC_KEY", default="")
 PAYSTACK_BASE_URL = "https://api.paystack.co"
 # GHS for a Ghana Paystack business, NGN for Nigeria. Amounts are stored in
 # the minor unit (pesewas / kobo) as integers — never floats.
-VAULTPAY_CURRENCY = config("VAULTPAY_CURRENCY", default="GHS")
+WHO_YOU_KNOW_CURRENCY = config(
+    "WHO_YOU_KNOW_CURRENCY",
+    default=config("VAULTPAY_CURRENCY", default="GHS"),
+)
 CLIENT_FEE_SCHEDULE = parse_client_fee_schedule(config("CLIENT_FEE_SCHEDULE", default=""))
 # "paystack" = Transfers and Refunds through Paystack.
 # "simulated" = local/test-only bookkeeping; never moves money.
@@ -145,7 +150,7 @@ validate_deployment_settings(
     default_from_email=DEFAULT_FROM_EMAIL,
     operations_email=OPS_EMAIL,
     client_fee_schedule=CLIENT_FEE_SCHEDULE,
-    vaultpay_currency=VAULTPAY_CURRENCY,
+    who_you_know_currency=WHO_YOU_KNOW_CURRENCY,
 )
 
 if not DEBUG:

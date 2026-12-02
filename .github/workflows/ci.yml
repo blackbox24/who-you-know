@@ -14,18 +14,18 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_DB: vaultpay
+          POSTGRES_DB: who_you_know
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d vaultpay"
+          --health-cmd "pg_isready -U postgres -d who_you_know"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
     env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/vaultpay
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/who_you_know
       DJANGO_DEBUG: "True"
       PAYOUT_MODE: simulated
       CLIENT_FEE_SCHEDULE: "GHS:195:0:10000;NGN:150:0:100000"

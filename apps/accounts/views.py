@@ -14,7 +14,7 @@ def signup(request):
     if request.method == "POST" and form.is_valid():
         user = form.save()
         login(request, user)
-        messages.success(request, "Welcome to VaultPay!")
+        messages.success(request, "Welcome to Who You Know!")
         return redirect("payout_account" if user.is_freelancer else "dashboard")
     return render(request, "accounts/signup.html", {"form": form})
 
@@ -26,7 +26,7 @@ def payout_account(request):
     if request.method == "POST" and form.is_valid():
         acct = form.save(commit=False)
         acct.user = request.user
-        acct.currency = settings.VAULTPAY_CURRENCY
+        acct.currency = settings.WHO_YOU_KNOW_CURRENCY
         acct.bank_name = dict(GH_TELCOS).get(acct.bank_code, acct.bank_code)
         if settings.PAYOUT_MODE == "paystack":
             try:

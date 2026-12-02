@@ -10,7 +10,7 @@ from apps.projects.models import Milestone
 
 
 class Command(BaseCommand):
-    help = "Compare Paystack available balance with outstanding VaultPay escrow liabilities."
+    help = "Compare Paystack available balance with outstanding Who You Know escrow liabilities."
 
     def handle(self, *args, **options):
         try:
@@ -21,7 +21,7 @@ class Command(BaseCommand):
             raise CommandError("Paystack returned an unexpected balance response.")
 
         matching_balances = [
-            item for item in balances if item.get("currency") == settings.VAULTPAY_CURRENCY
+            item for item in balances if item.get("currency") == settings.WHO_YOU_KNOW_CURRENCY
         ]
         if len(matching_balances) > 1:
             raise CommandError("Paystack returned duplicate balances for the configured currency.")
@@ -30,7 +30,7 @@ class Command(BaseCommand):
         except (KeyError, TypeError, ValueError) as exc:
             raise CommandError("Paystack returned an invalid balance.") from exc
         escrow_balances = (
-            Milestone.objects.filter(project__currency=settings.VAULTPAY_CURRENCY)
+            Milestone.objects.filter(project__currency=settings.WHO_YOU_KNOW_CURRENCY)
             .annotate(balance=Sum("ledger_entries__amount"))
             .values_list("balance", flat=True)
         )
@@ -39,14 +39,14 @@ class Command(BaseCommand):
         liabilities = sum(max(balance, 0) for balance in per_milestone)
         shortfall = max(liabilities - provider_balance, 0)
         self.stdout.write(
-            f"currency={settings.VAULTPAY_CURRENCY}, "
+            f"currency={settings.WHO_YOU_KNOW_CURRENCY}, "
             f"provider_available={provider_balance}, escrow_liabilities={liabilities}, "
             f"shortfall={shortfall}, negative_milestones={negative_balances}"
         )
 
         if shortfall or negative_balances:
             dedupe_key = (
-                f"paystack-balance-review:{settings.VAULTPAY_CURRENCY}:"
+                f"paystack-balance-review:{settings.WHO_YOU_KNOW_CURRENCY}:"
                 f"{timezone.localdate().isoformat()}"
             )
             if settings.OPS_EMAIL:
@@ -57,7 +57,7 @@ class Command(BaseCommand):
                         "recipient": settings.OPS_EMAIL,
                         "subject": "Paystack balance needs review",
                         "body": (
-                            f"Currency: {settings.VAULTPAY_CURRENCY}\n"
+                            f"Currency: {settings.WHO_YOU_KNOW_CURRENCY}\n"
                             f"Paystack available balance: {provider_balance}\n"
                             f"Outstanding escrow liabilities: {liabilities}\n"
                             f"Shortfall: {shortfall}\n"

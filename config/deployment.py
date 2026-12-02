@@ -15,7 +15,7 @@ def validate_deployment_settings(
     default_from_email,
     operations_email,
     client_fee_schedule,
-    vaultpay_currency,
+    who_you_know_currency,
 ):
     errors = []
     if payout_mode not in {"simulated", "paystack"}:
@@ -41,8 +41,8 @@ def validate_deployment_settings(
             errors.append("PAYOUT_MODE=paystack is required when DJANGO_DEBUG=False.")
         if not {"GHS", "NGN"}.issubset(client_fee_schedule):
             errors.append("CLIENT_FEE_SCHEDULE must configure both GHS and NGN in production.")
-        if vaultpay_currency not in {"GHS", "NGN"}:
-            errors.append("VAULTPAY_CURRENCY must be GHS or NGN in production.")
+        if who_you_know_currency not in {"GHS", "NGN"}:
+            errors.append("WHO_YOU_KNOW_CURRENCY must be GHS or NGN in production.")
         if email_backend == "django.core.mail.backends.console.EmailBackend" or not email_host:
             errors.append("Configure an SMTP EMAIL_BACKEND and EMAIL_HOST for production.")
         if not default_from_email or ".local" in default_from_email:

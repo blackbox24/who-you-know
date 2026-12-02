@@ -38,9 +38,9 @@ class Command(BaseCommand):
         supplied_password = options["password"]
         with transaction.atomic():
             admin, created, password = self._get_or_create_user(
-                username="vaultpay-admin",
+                username="who-you-know-admin",
                 email="admin@example.test",
-                first_name="VaultPay",
+                first_name="Who You Know",
                 last_name="Admin",
                 role=User.Role.CLIENT,
                 superuser=True,
@@ -90,7 +90,7 @@ class Command(BaseCommand):
                         defaults={
                             "freelancer": freelancer,
                             "description": "Seeded demo project for local development.",
-                            "currency": settings.VAULTPAY_CURRENCY,
+                            "currency": settings.WHO_YOU_KNOW_CURRENCY,
                         },
                     )
                     project_count += 1

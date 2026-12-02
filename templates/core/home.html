@@ -1,17 +1,270 @@
 {% extends "base.html" %}
+{% block title %}Who You Know{% endblock %}
 {% block content %}
-<section class="py-12 text-center">
-  <p class="mb-3 text-sm font-semibold uppercase tracking-wide text-emerald-700">Built on Paystack</p>
-  <h1 class="mx-auto max-w-2xl text-4xl font-extrabold leading-tight sm:text-5xl">Get paid for every milestone. No chasing clients.</h1>
-  <p class="mx-auto mt-4 max-w-xl text-lg text-slate-600">Clients fund each milestone up front. VaultPay holds it in escrow and pays your MoMo or bank account the moment the work is approved.</p>
-  <div class="mt-8 flex justify-center gap-3">
-    <a href="{% url 'signup' %}" class="rounded-lg bg-emerald-700 px-5 py-3 font-semibold text-white">Start a project</a>
-    <a href="{% url 'login' %}" class="rounded-lg border px-5 py-3 font-semibold">Log in</a>
-  </div>
-</section>
-<section class="grid gap-4 sm:grid-cols-3">
-  <div class="rounded-xl border bg-white p-5"><p class="text-2xl">①</p><h3 class="mt-2 font-semibold">Client funds</h3><p class="text-sm text-slate-600">Pay by card or mobile money through Paystack Checkout.</p></div>
-  <div class="rounded-xl border bg-white p-5"><p class="text-2xl">②</p><h3 class="mt-2 font-semibold">Held in escrow</h3><p class="text-sm text-slate-600">Every cedi is tracked on a ledger until the work is approved.</p></div>
-  <div class="rounded-xl border bg-white p-5"><p class="text-2xl">③</p><h3 class="mt-2 font-semibold">Instant payout</h3><p class="text-sm text-slate-600">Approval triggers a Paystack Transfer to MoMo or a bank account.</p></div>
-</section>
+<div class="-mx-4 -mt-8 overflow-hidden">
+  <section id="hero" class="landing-hero">
+    <div class="mx-auto grid max-w-6xl items-center gap-8 px-5 py-16 sm:px-8 sm:py-20 lg:grid-cols-2 lg:gap-10 lg:py-24">
+      <div class="relative z-10">
+        <p class="mb-5 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-white/80 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.16em] text-emerald-800">
+          <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
+          Work built on trust
+        </p>
+        <h1 class="max-w-2xl text-5xl font-black leading-[1.04] tracking-tight text-slate-950 sm:text-6xl xl:text-7xl">
+          Good work starts with <span class="text-emerald-700">who you know.</span>
+        </h1>
+        <p class="mt-6 max-w-xl text-lg leading-8 text-slate-600">
+          Turn a trusted introduction into a project with clear milestones, confirmed funding, and a visible path from kickoff to payout.
+        </p>
+        <div class="mt-8 flex flex-wrap items-center gap-3">
+          <a href="{% url 'signup' %}" class="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-6 py-3.5 font-bold text-white shadow-lg shadow-emerald-900/15 transition hover:-translate-y-0.5 hover:bg-emerald-800 focus:outline-none focus:ring-4 focus:ring-emerald-200">
+            Get started <span aria-hidden="true">→</span>
+          </a>
+          <a href="#about" class="rounded-xl border border-slate-300 bg-white/80 px-5 py-3.5 font-semibold text-slate-800 transition hover:border-emerald-400 hover:text-emerald-800">
+            See how it works
+          </a>
+        </div>
+        <p class="mt-5 text-sm text-slate-500">For clients and freelancers · Payments powered by Paystack</p>
+      </div>
+
+      <div class="hero-art" role="img" aria-label="Illustration of a project moving through funded milestones">
+        <div class="hero-art__halo"></div>
+        <div class="hero-art__scene">
+          <div class="hero-art__orbit hero-art__orbit--one"></div>
+          <div class="hero-art__orbit hero-art__orbit--two"></div>
+          <div class="hero-float hero-float--top">
+            <span class="hero-float__icon">✓</span>
+            <span><strong>Funding confirmed</strong><small>Milestone 01 is ready</small></span>
+          </div>
+          <div class="hero-project-card">
+            <div class="flex items-start justify-between gap-4">
+              <div>
+                <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-700">Project workspace</p>
+                <h2 class="mt-2 text-xl font-extrabold text-slate-900">Website refresh</h2>
+                <p class="mt-1 text-xs text-slate-500">A clear plan, one milestone at a time</p>
+              </div>
+              <span class="rounded-full bg-emerald-50 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-800">In progress</span>
+            </div>
+            <div class="mt-6 flex items-center gap-3">
+              <span class="hero-avatar hero-avatar--client">A</span>
+              <span class="hero-avatar hero-avatar--freelancer">K</span>
+              <span class="text-xs font-medium text-slate-500">Client + freelancer</span>
+              <span class="ml-auto text-xs font-semibold text-slate-400">01 / 03</span>
+            </div>
+            <div class="hero-milestone mt-5">
+              <span class="hero-milestone__check">✓</span>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-3">
+                  <strong class="truncate text-sm text-slate-800">Project kickoff</strong>
+                  <span class="text-[10px] font-bold uppercase tracking-wide text-emerald-700">Funded</span>
+                </div>
+                <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                  <div class="h-full w-2/3 rounded-full bg-emerald-500"></div>
+                </div>
+              </div>
+            </div>
+            <div class="hero-milestone hero-milestone--next mt-3">
+              <span class="hero-milestone__number">02</span>
+              <div class="min-w-0 flex-1">
+                <strong class="block truncate text-sm text-slate-700">Design and build</strong>
+                <span class="text-xs text-slate-400">Next milestone</span>
+              </div>
+              <span aria-hidden="true" class="text-slate-300">↗</span>
+            </div>
+            <div class="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
+              <span class="text-xs text-slate-500">Ledger status</span>
+              <span class="inline-flex items-center gap-2 text-xs font-bold text-slate-700">
+                <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
+                Tracked on ledger
+              </span>
+            </div>
+          </div>
+          <div class="hero-float hero-float--bottom">
+            <span class="hero-float__spark">✦</span>
+            <span><strong>Clear at every step</strong><small>Scope · progress · payment</small></span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="landing-hero__bottom" aria-hidden="true"></div>
+  </section>
+
+  <section id="about" class="scroll-mt-8 bg-white px-5 py-20 sm:px-8 sm:py-24">
+    <div class="mx-auto max-w-6xl">
+      <div class="max-w-3xl">
+        <p class="text-xs font-bold uppercase tracking-[0.2em] text-emerald-700">Why Who You Know</p>
+        <h2 class="mt-4 text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">Good relationships deserve a clear way to work.</h2>
+        <p class="mt-5 text-lg leading-8 text-slate-600">
+          Great projects often begin with a recommendation. But unclear expectations, scattered updates, and uncertainty about payment can put that relationship under pressure.
+        </p>
+      </div>
+      <div class="mt-12 grid gap-5 lg:grid-cols-2">
+        <article class="rounded-3xl border border-amber-200 bg-amber-50/70 p-7 sm:p-9">
+          <span class="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-xl text-amber-700 shadow-sm" aria-hidden="true">?</span>
+          <h3 class="mt-5 text-xl font-extrabold text-slate-900">The problem</h3>
+          <p class="mt-3 leading-7 text-slate-600">
+            A handshake starts the work, but it doesn’t always define what “done” means. When scope, progress, and payment expectations live in different conversations, misunderstandings can grow.
+          </p>
+        </article>
+        <article class="rounded-3xl border border-emerald-200 bg-emerald-50/70 p-7 sm:p-9">
+          <span class="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-xl text-emerald-700 shadow-sm" aria-hidden="true">✓</span>
+          <h3 class="mt-5 text-xl font-extrabold text-slate-900">A clearer process</h3>
+          <p class="mt-3 leading-7 text-slate-600">
+            Who You Know brings the project plan and payment status together. Clients set milestones, fund them through Paystack, and review submitted work. Freelancers can see what’s agreed and what happens next.
+          </p>
+        </article>
+      </div>
+      <div class="mt-8 grid gap-4 sm:grid-cols-3">
+        <article class="rounded-2xl bg-slate-50 p-6">
+          <span class="text-xs font-black uppercase tracking-[0.16em] text-emerald-700">01 · Agree</span>
+          <h3 class="mt-3 font-bold text-slate-900">Make the work clear</h3>
+          <p class="mt-2 text-sm leading-6 text-slate-600">Create a project with milestones, deliverables, and due dates.</p>
+        </article>
+        <article class="rounded-2xl bg-slate-50 p-6">
+          <span class="text-xs font-black uppercase tracking-[0.16em] text-emerald-700">02 · Fund</span>
+          <h3 class="mt-3 font-bold text-slate-900">Track the payment</h3>
+          <p class="mt-2 text-sm leading-6 text-slate-600">Fund each milestone through Paystack and wait for confirmation.</p>
+        </article>
+        <article class="rounded-2xl bg-slate-50 p-6">
+          <span class="text-xs font-black uppercase tracking-[0.16em] text-emerald-700">03 · Deliver</span>
+          <h3 class="mt-3 font-bold text-slate-900">Review and move forward</h3>
+          <p class="mt-2 text-sm leading-6 text-slate-600">Review submitted work, then release the confirmed payout—or raise a dispute if needed.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="testimonials" class="scroll-mt-8 bg-slate-950 px-5 py-20 text-white sm:px-8 sm:py-24">
+    <div class="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:items-center">
+      <div>
+        <p class="text-xs font-bold uppercase tracking-[0.2em] text-emerald-300">Stories from the community</p>
+        <h2 class="mt-4 text-3xl font-black tracking-tight sm:text-4xl">Your story could be next.</h2>
+        <p class="mt-5 leading-7 text-slate-300">
+          We’re not publishing made-up success stories. As clients and freelancers complete projects with Who You Know, this is where their real experiences will go.
+        </p>
+        <a href="{% url 'signup' %}" class="mt-7 inline-flex items-center gap-2 rounded-xl bg-emerald-400 px-5 py-3 font-bold text-slate-950 transition hover:bg-emerald-300">
+          Be an early user <span aria-hidden="true">→</span>
+        </a>
+      </div>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <article class="rounded-3xl border border-white/10 bg-white/[0.06] p-7">
+          <span class="text-3xl text-emerald-300" aria-hidden="true">“</span>
+          <h3 class="mt-3 text-lg font-bold">For clients</h3>
+          <p class="mt-2 text-sm leading-6 text-slate-300">Have a project that began with a recommendation? Share what made the collaboration work for you.</p>
+          <span class="mt-6 block text-xs font-semibold uppercase tracking-wide text-slate-500">Your experience belongs here</span>
+        </article>
+        <article class="rounded-3xl border border-white/10 bg-white/[0.06] p-7 sm:translate-y-8">
+          <span class="text-3xl text-emerald-300" aria-hidden="true">“</span>
+          <h3 class="mt-3 text-lg font-bold">For freelancers</h3>
+          <p class="mt-2 text-sm leading-6 text-slate-300">Tell us how clear milestones and visible payment status fit into your way of working.</p>
+          <span class="mt-6 block text-xs font-semibold uppercase tracking-wide text-slate-500">Real stories, from real work</span>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq" class="scroll-mt-8 bg-[#f7f8f4] px-5 py-20 sm:px-8 sm:py-24">
+    <div class="mx-auto max-w-4xl">
+      <div class="text-center">
+        <p class="text-xs font-bold uppercase tracking-[0.2em] text-emerald-700">Good to know</p>
+        <h2 class="mt-4 text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">Frequently asked questions</h2>
+        <p class="mx-auto mt-4 max-w-2xl leading-7 text-slate-600">Here’s how projects, payments, and disputes work on Who You Know.</p>
+      </div>
+
+      <div class="mt-12 space-y-10">
+        <div>
+          <h3 class="mb-3 text-sm font-bold uppercase tracking-[0.16em] text-emerald-800">About projects</h3>
+          <div class="space-y-3">
+            <details class="faq-item">
+              <summary>What is Who You Know?<span class="faq-item__icon" aria-hidden="true">+</span></summary>
+              <p>Who You Know helps clients and freelancers manage project work and payments by milestone. A client funds a milestone, the freelancer submits the work, and payment is released after approval or an administrative dispute decision.</p>
+            </details>
+            <details class="faq-item">
+              <summary>Who can create a project?<span class="faq-item__icon" aria-hidden="true">+</span></summary>
+              <p>Clients create projects and milestones, then invite a freelancer to join. A freelancer must be signed in to accept an available project. If another freelancer has already accepted it, it can’t be claimed again.</p>
+            </details>
+            <details class="faq-item">
+              <summary>Can a freelancer leave a project after accepting it?<span class="faq-item__icon" aria-hidden="true">+</span></summary>
+              <p>A freelancer can withdraw only while no milestone has been funded or submitted and any pending payments have settled. Once work is active or funded, the milestone must be resolved through the project’s payment or dispute process.</p>
+            </details>
+            <details class="faq-item">
+              <summary>Can a client delete a milestone?<span class="faq-item__icon" aria-hidden="true">+</span></summary>
+              <p>Only an untouched milestone with no payment, dispute, or activity history can be deleted. If checkout was attempted, Who You Know preserves the history by cancelling the milestone instead. Funded or active work can’t simply be deleted.</p>
+            </details>
+          </div>
+        </div>
+
+        <div>
+          <h3 class="mb-3 text-sm font-bold uppercase tracking-[0.16em] text-emerald-800">Payments and fees</h3>
+          <div class="space-y-3">
+            <details class="faq-item">
+              <summary>How does milestone funding work?<span class="faq-item__icon" aria-hidden="true">+</span></summary>
+              <p>The client funds a milestone through Paystack Checkout. Who You Know marks it funded only after Paystack confirms the payment; returning from the checkout page alone isn’t confirmation.</p>
+            </details>
+            <details class="faq-item">
+              <summary>What if I leave checkout without paying, or my payment is still processing?<span class="faq-item__icon" aria-hidden="true">+</span></summary>
+              <p>The payment may remain pending while Who You Know checks its status with Paystack. Don’t start another checkout while the earlier attempt is still being confirmed. Once its status is resolved, you can retry if needed.</p>
+            </details>
+            <details class="faq-item">
+              <summary>What payment methods can I use?<span class="faq-item__icon" aria-hidden="true">+</span></summary>
+              <p>The methods available are the ones Paystack presents at checkout for the configured currency and your payment details.</p>
+            </details>
+            <details class="faq-item">
+              <summary>Are there fees?<span class="faq-item__icon" aria-hidden="true">+</span></summary>
+              <p>A configured client surcharge is added to the milestone amount. The project page shows the fee and total before you start checkout. The milestone’s principal—not the surcharge—is credited to its escrow ledger. Fee rates depend on the platform’s configuration.</p>
+            </details>
+            <details class="faq-item">
+              <summary>What currency does Who You Know use?<span class="faq-item__icon" aria-hidden="true">+</span></summary>
+              <p>Currency follows the platform configuration. Ask the platform operator if you’re unsure which currency is enabled for your account or project.</p>
+            </details>
+            <details class="faq-item">
+              <summary>When does the freelancer receive payment?<span class="faq-item__icon" aria-hidden="true">+</span></summary>
+              <p>After the client approves submitted work, Who You Know initiates a payout to the freelancer’s default payout account. The milestone is marked released only after the transfer is confirmed. If a transfer fails, the funds remain in the project flow and the payout can be retried.</p>
+            </details>
+            <details class="faq-item">
+              <summary>What payout accounts are supported?<span class="faq-item__icon" aria-hidden="true">+</span></summary>
+              <p>The app supports Paystack payout recipients such as mobile money and supported bank accounts. The freelancer’s default account is used for transfers; only one account is the active default at a time. The payout account’s currency must match the project currency.</p>
+            </details>
+            <details class="faq-item">
+              <summary>What if the freelancer has not added a payout account?<span class="faq-item__icon" aria-hidden="true">+</span></summary>
+              <p>A payout can’t proceed without a valid default account in the matching currency. The account must be added before release; a missing account does not cause funds to be marked as paid.</p>
+            </details>
+          </div>
+        </div>
+
+        <div>
+          <h3 class="mb-3 text-sm font-bold uppercase tracking-[0.16em] text-emerald-800">Disputes and inactivity</h3>
+          <div class="space-y-3">
+            <details class="faq-item">
+              <summary>How do I raise a dispute?<span class="faq-item__icon" aria-hidden="true">+</span></summary>
+              <p>Either project party can raise a dispute on a funded or submitted milestone. This freezes the milestone while the other party has up to seven days to respond. A staff member reviews the case and chooses whether to release the payment or request a refund.</p>
+            </details>
+            <details class="faq-item">
+              <summary>What happens if the client doesn’t review submitted work?<span class="faq-item__icon" aria-hidden="true">+</span></summary>
+              <p>The client has seven days to approve, request changes, or raise a dispute. If there’s no response, the case is escalated for manual review; payment is not released automatically.</p>
+            </details>
+            <details class="faq-item">
+              <summary>What happens if work isn’t submitted or a project is inactive?<span class="faq-item__icon" aria-hidden="true">+</span></summary>
+              <p>Who You Know sends notices and escalates overdue cases for review. Inactivity alone does not automatically release a payout or refund a client.</p>
+            </details>
+            <details class="faq-item">
+              <summary>How long does money stay in escrow?<span class="faq-item__icon" aria-hidden="true">+</span></summary>
+              <p>There is no automatic refund solely because time has passed. Funds remain in the payment flow until the parties agree on an outcome or staff resolves a dispute, and any resulting Paystack transfer or refund is confirmed.</p>
+            </details>
+            <details class="faq-item">
+              <summary>Will a refund include the client surcharge?<span class="faq-item__icon" aria-hidden="true">+</span></summary>
+              <p>Not automatically. When staff resolves a dispute with a refund, they choose whether to include the surcharge. The refund is not considered complete until Paystack confirms it.</p>
+            </details>
+            <details class="faq-item">
+              <summary>Does Who You Know guarantee or insure funds?<span class="faq-item__icon" aria-hidden="true">+</span></summary>
+              <p>Who You Know records milestone balances in an internal ledger and reconciles payment activity with Paystack. That description should not be taken as a claim of insurance or a legal guarantee of escrow protection.</p>
+            </details>
+          </div>
+        </div>
+      </div>
+      <div class="mt-12 text-center">
+        <a href="{% url 'signup' %}" class="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-6 py-3.5 font-bold text-white transition hover:bg-emerald-800">Ready to get started? <span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+  </section>
+</div>
 {% endblock %}

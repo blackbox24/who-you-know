@@ -1,8 +1,8 @@
-# VaultPay
+# Who You Know
 
-Escrow and milestone payments for African freelancers, built on Paystack for the #BuildWithPaystack challenge.
+Project collaboration and milestone payments for African freelancers, built on Paystack for the #BuildWithPaystack challenge.
 
-A client funds each milestone through Paystack Checkout. VaultPay holds the money on an escrow ledger and, when the client approves the work, pays the freelancer's mobile money or bank account with a Paystack Transfer. Either side can raise a dispute, which freezes the funds until an admin releases or refunds them.
+A client funds each milestone through Paystack Checkout. Who You Know tracks the funded principal on an escrow ledger and, when the client approves the work, pays the freelancer's mobile money or bank account with a Paystack Transfer. Either side can raise a dispute, which freezes the funds until an admin releases or refunds them.
 
 ## Paystack features used
 
@@ -67,6 +67,6 @@ GitHub Actions runs linting, Django checks, migrations, and the test suite again
 
 ## Deploy (Render / Railway)
 
-Set `DATABASE_URL` (PostgreSQL), `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=False`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, an HTTPS `SITE_URL`, `PAYOUT_MODE=paystack`, the Paystack secret key, and `CLIENT_FEE_SCHEDULE`. The schedule format is `GHS:RATE_BPS:FIXED_MINOR:CAP_MINOR;NGN:RATE_BPS:FIXED_MINOR:CAP_MINOR`; values are minor currency units except the rate, which is basis points. Choose the schedule only after confirming current Paystack fees for your business, channels, and currencies. `RATE_BPS` is applied to the total charge, with the fixed fee added and the result capped by `CAP_MINOR` (zero means no cap). Configure `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS` or `EMAIL_USE_SSL`, `DEFAULT_FROM_EMAIL`, and `OPS_EMAIL` for production notices and alerts. Startup fails when required production settings are absent or payout mode is simulated. The build command is `pip install -r requirements.txt && python manage.py collectstatic --noinput` and the start command is in the `Procfile`. Commit `static/css/app.css` so the host doesn't need Node.
+Set `DATABASE_URL` (PostgreSQL), `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=False`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, an HTTPS `SITE_URL`, `PAYOUT_MODE=paystack`, the Paystack secret key, and `CLIENT_FEE_SCHEDULE`. Set `WHO_YOU_KNOW_CURRENCY` to `GHS` or `NGN`; `VAULTPAY_CURRENCY` remains accepted as a legacy fallback. The schedule format is `GHS:RATE_BPS:FIXED_MINOR:CAP_MINOR;NGN:RATE_BPS:FIXED_MINOR:CAP_MINOR`; values are minor currency units except the rate, which is basis points. Choose the schedule only after confirming current Paystack fees for your business, channels, and currencies. `RATE_BPS` is applied to the total charge, with the fixed fee added and the result capped by `CAP_MINOR` (zero means no cap). Configure `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS` or `EMAIL_USE_SSL`, `DEFAULT_FROM_EMAIL`, and `OPS_EMAIL` for production notices and alerts. Startup fails when required production settings are absent or payout mode is simulated. The build command is `pip install -r requirements.txt && python manage.py collectstatic --noinput` and the start command is in the `Procfile`. Commit `static/css/app.css` so the host doesn't need Node.
 
 Schedule `python manage.py reconcile_pending_funding` hourly, `python manage.py reconcile_pending_movements` at least hourly, `python manage.py reconcile_paystack_balance` daily, and `python manage.py process_inactivity_notifications` every 15 minutes. Paystack verification errors remain pending for a later run or manual review.

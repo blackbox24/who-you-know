@@ -1,5 +1,5 @@
 [project]
-name = "django-template-main"
+name = "who-you-know"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
@@ -48,7 +48,7 @@ ignore = [
 
 
 [tool.ruff.lint.isort]
-known-first-party = ["clgc_web"]
+known-first-party = ["apps", "config"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
