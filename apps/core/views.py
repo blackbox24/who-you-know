@@ -42,3 +42,17 @@ def dashboard(request):
             )[:10],
         },
     )
+
+
+@login_required
+def transactions(request):
+    user_projects = Project.objects.filter(Q(client=request.user) | Q(freelancer=request.user))
+    user_transactions = (
+        Transaction.objects.filter(milestone__project__in=user_projects)
+        .select_related("milestone", "milestone__project")
+    )
+    return render(
+        request,
+        "core/transactions.html",
+        {"transactions": user_transactions},
+    )

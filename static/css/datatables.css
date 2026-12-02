@@ -1,0 +1,267 @@
+.dt-container table.dataTable thead th,
+.dt-container table.dataTable tbody td {
+  vertical-align: middle;
+}
+
+.dt-container table.dataTable thead th.transaction-date,
+.dt-container table.dataTable tbody td.transaction-date {
+  text-align: left !important;
+}
+
+.dt-container table.dataTable thead th.transaction-amount,
+.dt-container table.dataTable tbody td.transaction-amount {
+  text-align: right !important;
+}
+
+.dt-container table.dataTable thead th {
+  white-space: nowrap;
+}
+
+.dt-container table.dataTable thead th .dt-column-header {
+  align-items: center;
+  flex-direction: row !important;
+  gap: 0.5rem;
+}
+
+.dt-container table.dataTable thead th .dt-column-title {
+  order: 1;
+}
+
+.dt-container table.dataTable thead th .dt-column-order {
+  order: 2;
+  flex: 0 0 1rem;
+  margin-left: auto;
+}
+
+.dt-container .dt-search input,
+.dt-container .dt-length select,
+.datatable-mobile-sort select {
+  border: 1px solid #cbd5e1;
+  border-radius: 0.5rem;
+  background-color: #fff;
+  padding: 0.5rem 0.75rem;
+}
+
+.dt-container .dt-search input:focus,
+.dt-container .dt-length select:focus,
+.datatable-mobile-sort select:focus {
+  border-color: #059669;
+  outline: 2px solid rgb(5 150 105 / 20%);
+  outline-offset: 1px;
+}
+
+.transaction-kind {
+  color: #047857;
+  font-weight: 600;
+}
+
+.transaction-status {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  padding: 0.25rem 0.625rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.transaction-status--success {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.transaction-status--pending {
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.transaction-status--failed,
+.transaction-status--reversed {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.transaction-status--abandoned {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.datatable-mobile-sort {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .datatable-mobile-sort {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 0.75rem 1rem;
+    color: #64748b;
+    font-size: 0.875rem;
+  }
+
+  .datatable-mobile-sort select {
+    min-width: 0;
+    color: #0f172a;
+  }
+
+  .dt-container .dt-layout-row:first-child {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+    padding: 1rem;
+  }
+
+  .dt-container .dt-layout-row:first-child .dt-layout-cell {
+    width: 100%;
+  }
+
+  .dt-container .dt-length {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .dt-container .dt-search {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .dt-container .dt-search input {
+    width: 100%;
+    min-width: 0;
+    margin-left: 0;
+  }
+
+  .dt-container table.dataTable {
+    display: block !important;
+    width: 100% !important;
+    border: 0 !important;
+  }
+
+  .dt-container table.dataTable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .dt-container table.dataTable tbody {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0.75rem !important;
+  }
+
+  .dt-container table.dataTable tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto;
+    gap: 0.875rem 0.75rem;
+    margin: 0;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.875rem;
+    background: #fff;
+    padding: 1rem;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 5%);
+  }
+
+  .dt-container table.dataTable tbody td {
+    display: block !important;
+    width: auto !important;
+    min-width: 0;
+    border: 0 !important;
+    padding: 0 !important;
+    overflow-wrap: anywhere;
+    text-align: left !important;
+    white-space: normal !important;
+  }
+
+  .dt-container table.dataTable tbody td::before {
+    display: block;
+    margin-bottom: 0.25rem;
+    color: #64748b;
+    content: attr(data-label);
+    font-size: 0.625rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    line-height: 1rem;
+    text-transform: uppercase;
+  }
+
+  .dt-container table.dataTable tbody td[data-label="Type"] {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .dt-container table.dataTable tbody td[data-label="Status"] {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    text-align: right !important;
+  }
+
+  .dt-container table.dataTable tbody td[data-label="Project"] {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .dt-container table.dataTable tbody td[data-label="Milestone"] {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+
+  .dt-container table.dataTable tbody td[data-label="Reference"] {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    color: #475569;
+  }
+
+  .dt-container table.dataTable tbody td[data-label="Date"] {
+    grid-column: 1;
+    grid-row: 5;
+    align-self: end;
+  }
+
+  .dt-container table.dataTable tbody td[data-label="Amount"] {
+    grid-column: 2;
+    grid-row: 5;
+    align-self: end;
+    text-align: right !important;
+    font-size: 1rem;
+    font-weight: 700;
+  }
+
+  .dt-container #recent-transactions-table tbody td[data-label="Milestone"] {
+    grid-row: 2;
+  }
+
+  .dt-container #recent-transactions-table tbody td[data-label="Reference"] {
+    grid-row: 3;
+  }
+
+  .dt-container #recent-transactions-table tbody td[data-label="Date"],
+  .dt-container #recent-transactions-table tbody td[data-label="Amount"] {
+    grid-row: 4;
+  }
+
+  .dt-container .dt-layout-row:last-child {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 1rem 1rem;
+  }
+
+  .dt-container .dt-layout-row:last-child .dt-layout-cell {
+    justify-content: center;
+    width: 100%;
+  }
+}

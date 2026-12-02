@@ -6,6 +6,7 @@
   <title>{% block title %}Workspace{% endblock %} · Who You Know</title>
   <link rel="icon" type="image/svg+xml" href="{% static 'images/who-you-know-mark.svg' %}">
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  {% block extra_head %}{% endblock %}
   <script src="{% static 'vendor/htmx.min.js' %}"></script>
   <script defer src="{% static 'vendor/alpine.min.js' %}"></script>
 </head>
@@ -23,6 +24,7 @@
       </main>
     </div>
   </div>
+  {% block page_scripts %}{% endblock %}
   {% include "partials/site_scripts.html" %}
 </body>
 </html>

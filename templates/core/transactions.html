@@ -1,0 +1,48 @@
+{% extends "app_base.html" %}{% load money %}
+{% block title %}Transactions{% endblock %}
+{% block extra_head %}{% include "partials/datatables_css.html" %}{% endblock %}
+{% block content %}
+<div class="mb-6">
+  <h1 class="text-2xl font-bold">Transactions</h1>
+  <p class="mt-1 text-sm text-slate-500">Review funding, payouts, and refunds across your projects.</p>
+</div>
+<div data-datatable-wrapper class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+  <label class="datatable-mobile-sort">
+    <span>Sort by</span>
+    <select data-datatable-sort aria-label="Sort transaction history">
+      <option value="0|desc" selected>Newest first</option>
+      <option value="0|asc">Oldest first</option>
+      <option value="5|desc">Amount: high to low</option>
+      <option value="5|asc">Amount: low to high</option>
+      <option value="2|asc">Type: A to Z</option>
+    </select>
+  </label>
+  <table id="transaction-history-table" data-datatable data-page-length="10" data-amount-column="5" class="w-full text-sm" aria-label="Transaction history">
+    <thead class="bg-slate-50 text-left text-xs uppercase text-slate-500">
+      <tr>
+        <th scope="col" class="px-4 py-3 transaction-date">Date</th>
+        <th scope="col" class="px-4 py-3">Reference</th>
+        <th scope="col" class="px-4 py-3">Type</th>
+        <th scope="col" class="px-4 py-3">Project</th>
+        <th scope="col" class="px-4 py-3">Milestone</th>
+        <th scope="col" class="px-4 py-3 transaction-amount">Amount</th>
+        <th scope="col" class="px-4 py-3">Status</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-100">
+      {% for t in transactions %}
+        <tr>
+          <td class="whitespace-nowrap px-4 py-3 transaction-date" data-label="Date" data-order="{{ t.created_at|date:'Y-m-d H:i:s' }}">{{ t.created_at|date:"M j, Y" }}</td>
+          <td class="break-all px-4 py-3 font-mono text-xs" data-label="Reference">{{ t.reference }}</td>
+          <td class="px-4 py-3" data-label="Type"><span class="transaction-kind">{{ t.get_kind_display }}</span>{% if t.simulated %} <span class="text-xs text-amber-600">(sim)</span>{% endif %}</td>
+          <td class="px-4 py-3" data-label="Project">{{ t.milestone.project.title }}</td>
+          <td class="px-4 py-3" data-label="Milestone">{{ t.milestone.title }}</td>
+          <td class="whitespace-nowrap px-4 py-3 transaction-amount" data-label="Amount" data-order="{{ t.amount }}">{{ t.amount|money:t.currency }}</td>
+          <td class="px-4 py-3" data-label="Status"><span class="transaction-status transaction-status--{{ t.status }}">{{ t.get_status_display }}</span></td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+{% block page_scripts %}{% include "partials/datatables_scripts.html" %}{% endblock %}

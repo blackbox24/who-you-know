@@ -8,6 +8,7 @@ urlpatterns = [
     path("", include("allauth.urls")),
     path("", core_views.home, name="home"),
     path("dashboard/", core_views.dashboard, name="dashboard"),
+    path("transactions/", core_views.transactions, name="transactions"),
     path("payout-account/", account_views.payout_account, name="payout_account"),
     path("projects/", include("apps.projects.urls")),
     path("payments/", include("apps.payments.urls")),

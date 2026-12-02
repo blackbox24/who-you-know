@@ -3,6 +3,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import User
+from apps.payments.models import Transaction
 from apps.projects.models import Milestone, Project
 
 
@@ -69,3 +70,43 @@ class DashboardShellTests(TestCase):
         self.assertContains(response, 'aria-label="Notifications (1)"')
         self.assertContains(response, "Review submitted work")
         self.assertContains(response, self.project.get_absolute_url())
+
+    def test_transactions_page_shows_only_transactions_for_the_signed_in_users_projects(self):
+        Transaction.objects.create(
+            milestone=self.milestone,
+            kind=Transaction.Kind.FUNDING,
+            reference="own-transaction",
+            amount=25000,
+        )
+        other_client = User.objects.create_user(
+            username="other-client",
+            email="other@example.com",
+            password="Correct-Horse-Battery-1",
+        )
+        other_project = Project.objects.create(client=other_client, title="Private project")
+        other_milestone = Milestone.objects.create(
+            project=other_project,
+            title="Private milestone",
+            amount=50000,
+        )
+        Transaction.objects.create(
+            milestone=other_milestone,
+            kind=Transaction.Kind.FUNDING,
+            reference="other-transaction",
+            amount=50000,
+        )
+
+        response = self.client.get(reverse("transactions"))
+
+        self.assertContains(response, "own-transaction")
+        self.assertNotContains(response, "other-transaction")
+        self.assertContains(response, 'id="transaction-history-table"')
+        self.assertContains(response, 'data-datatable')
+        self.assertContains(response, "vendor/dataTables.min.js")
+
+    def test_dashboard_transactions_link_to_full_history(self):
+        response = self.client.get(reverse("dashboard"))
+
+        self.assertContains(response, reverse("transactions"))
+        self.assertContains(response, 'id="recent-transactions-table"')
+        self.assertContains(response, "vendor/dataTables.min.js")
