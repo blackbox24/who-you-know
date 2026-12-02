@@ -3,13 +3,14 @@
 1. Reject anything without a valid HMAC-SHA512 signature.
 2. Store the event once (dedupe_key is unique) — Paystack retries on non-200.
 3. Dispatch to the money services, which are idempotent themselves.
-4. Always answer 200 quickly once the event is stored.
+4. Acknowledge only processed or already-processed events; failed processing remains retryable.
 """
 
 import json
 import logging
+from datetime import timedelta
 
-from django.db import IntegrityError, transaction
+from django.db import transaction
 from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseForbidden
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
@@ -54,6 +55,31 @@ def handle_event(event, data):
             services.fail_refund(txn.reference, data)
 
 
+def process_webhook_event(event_id):
+    with transaction.atomic():
+        record = WebhookEvent.objects.select_for_update().get(pk=event_id)
+        if record.processed_at:
+            return True
+
+        record.attempts += 1
+        try:
+            with transaction.atomic():
+                handle_event(record.event, record.payload.get("data", {}))
+        except Exception as exc:
+            delay_seconds = min(60 * 2 ** (record.attempts - 1), 3600)
+            record.error = repr(exc)
+            record.next_attempt_at = timezone.now() + timedelta(seconds=delay_seconds)
+            record.save(update_fields=["attempts", "error", "next_attempt_at"])
+            log.exception("Webhook %s processing failed", record.dedupe_key)
+            return False
+
+        record.processed_at = timezone.now()
+        record.error = ""
+        record.next_attempt_at = None
+        record.save(update_fields=["attempts", "processed_at", "error", "next_attempt_at"])
+    return True
+
+
 @csrf_exempt
 @require_POST
 def paystack_webhook(request):
@@ -65,20 +91,10 @@ def paystack_webhook(request):
     except (ValueError, KeyError):
         return HttpResponseBadRequest("bad payload")
 
-    try:
-        with transaction.atomic():
-            record = WebhookEvent.objects.create(
-                event=event, dedupe_key=_dedupe_key(event, data), payload=payload
-            )
-    except IntegrityError:
-        return HttpResponse("duplicate")  # already handled
-
-    try:
-        handle_event(event, data)
-        record.processed_at = timezone.now()
-        record.save(update_fields=["processed_at"])
-    except Exception as exc:  # keep the event; investigate from admin
-        log.exception("Webhook %s failed", record.dedupe_key)
-        record.error = repr(exc)
-        record.save(update_fields=["error"])
+    record, _ = WebhookEvent.objects.get_or_create(
+        dedupe_key=_dedupe_key(event, data),
+        defaults={"event": event, "payload": payload},
+    )
+    if not process_webhook_event(record.pk):
+        return HttpResponse(status=503)
     return HttpResponse("ok")

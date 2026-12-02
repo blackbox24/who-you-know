@@ -9,6 +9,7 @@ Rules:
 """
 
 import logging
+from datetime import timedelta
 
 from django.conf import settings
 from django.db import IntegrityError
@@ -20,6 +21,7 @@ from apps.projects.models import Milestone
 from apps.projects.services import transition
 
 from . import paystack
+from .fees import calculate_client_surcharge
 from .models import LedgerEntry, Transaction, new_reference
 
 log = logging.getLogger("apps.payments")
@@ -52,12 +54,17 @@ def start_funding(milestone, client):
                     .first()
                 )
                 if pending_txn is None:
+                    client_fee_amount = calculate_client_surcharge(
+                        locked_milestone.amount, locked_milestone.project.currency
+                    )
                     txn = Transaction.objects.create(
                         milestone=locked_milestone,
                         initiated_by=client,
                         kind=Transaction.Kind.FUNDING,
                         reference=new_reference("VPF"),
-                        amount=locked_milestone.amount,
+                        amount=locked_milestone.amount + client_fee_amount,
+                        principal_amount=locked_milestone.amount,
+                        client_fee_amount=client_fee_amount,
                         currency=locked_milestone.project.currency,
                     )
                     pending_reference = None
@@ -90,6 +97,8 @@ def start_funding(milestone, client):
                 "milestone_id": locked_milestone.pk,
                 "project_id": locked_milestone.project_id,
                 "kind": "funding",
+                "principal_amount": txn.principal_amount,
+                "client_fee_amount": txn.client_fee_amount,
             },
         )
     except paystack.PaystackError as exc:
@@ -136,17 +145,24 @@ def confirm_funding(reference, data=None):
             txn.save(update_fields=["gateway_response", "updated_at"])
             log.error("Amount/currency mismatch on %s", reference)
             return txn
+        fees = int(data.get("fees") or 0)
+        if fees < 0:
+            raise ValueError(f"Paystack returned a negative fee for {reference}")
         txn.status = Transaction.Status.SUCCESS
         txn.paystack_id = str(data.get("id", ""))
-        txn.fees = int(data.get("fees") or 0)
+        txn.fees = fees
         txn.gateway_response = data
         txn.save()
         LedgerEntry.objects.create(
             milestone=txn.milestone,
             transaction=txn,
             entry_type=LedgerEntry.EntryType.ESCROW_IN,
-            amount=txn.amount,
+            amount=txn.principal_amount or txn.milestone.amount,
         )
+        if txn.fees > txn.client_fee_amount:
+            from apps.core.notifications import queue_provider_fee_shortfall_notice
+
+            queue_provider_fee_shortfall_notice(txn)
         transition(txn.milestone_id, S.FUNDED, note=f"Funded via Paystack ({reference})")
     return txn
 
@@ -173,6 +189,7 @@ def release_milestone(milestone_id, actor=None):
             kind=Transaction.Kind.PAYOUT,
             reference=new_reference("VPP"),
             amount=m.amount,
+            principal_amount=m.amount,
             currency=m.project.currency,
             simulated=settings.PAYOUT_MODE != "paystack",
         )
@@ -258,6 +275,7 @@ def fail_payout(reference, data, reversed_=False):
                 status=Transaction.Status.SUCCESS,
                 reference=new_reference("VPR"),
                 amount=txn.amount,
+                principal_amount=txn.principal_amount or txn.amount,
                 currency=txn.currency,
                 gateway_response={"reversal_of": reference},
             )
@@ -265,7 +283,7 @@ def fail_payout(reference, data, reversed_=False):
                 milestone=txn.milestone,
                 transaction=back,
                 entry_type=LedgerEntry.EntryType.ESCROW_IN,
-                amount=txn.amount,
+                amount=txn.principal_amount or txn.amount,
             )
             transition(
                 txn.milestone_id,
@@ -285,7 +303,7 @@ def fail_payout(reference, data, reversed_=False):
 
 
 # --- Refunds ---------------------------------------------------------------
-def refund_milestone(milestone_id, actor=None, note=""):
+def refund_milestone(milestone_id, actor=None, note="", refund_client_fee=False):
     with db_tx.atomic():
         m = Milestone.objects.select_for_update().get(pk=milestone_id)
         previous_refund = m.transactions.filter(kind=Transaction.Kind.REFUND).first()
@@ -294,6 +312,9 @@ def refund_milestone(milestone_id, actor=None, note=""):
                 return previous_refund
             if previous_refund.status == Transaction.Status.PENDING:
                 raise ValueError("A refund is already being processed")
+            fee_to_refund = previous_refund.client_fee_amount
+        else:
+            fee_to_refund = 0
         funding = (
             m.transactions.filter(kind=Transaction.Kind.FUNDING, status=Transaction.Status.SUCCESS)
             .exclude(reference__startswith="VPR_")
@@ -304,6 +325,10 @@ def refund_milestone(milestone_id, actor=None, note=""):
         amount = m.escrow_balance
         if amount <= 0:
             raise ValueError("There is no escrow balance to refund")
+        if refund_client_fee and not previous_refund:
+            fee_to_refund = funding.client_fee_amount
+        if fee_to_refund and funding.client_fee_amount < fee_to_refund:
+            raise ValueError("Refund surcharge exceeds the client-paid surcharge")
         try:
             with db_tx.atomic():
                 txn = Transaction.objects.create(
@@ -311,7 +336,9 @@ def refund_milestone(milestone_id, actor=None, note=""):
                     initiated_by=actor,
                     kind=Transaction.Kind.REFUND,
                     reference=new_reference("VPX"),
-                    amount=amount,
+                    amount=amount + fee_to_refund,
+                    principal_amount=amount,
+                    client_fee_amount=fee_to_refund,
                     currency=funding.currency,
                     simulated=settings.PAYOUT_MODE != "paystack",
                 )
@@ -371,7 +398,7 @@ def complete_refund(reference, data, actor=None, note=""):
             milestone=txn.milestone,
             transaction=txn,
             entry_type=LedgerEntry.EntryType.REFUND,
-            amount=-txn.amount,
+            amount=-(txn.principal_amount or txn.amount),
         )
         transition(txn.milestone_id, S.REFUNDED, actor=actor, note=note or "Refunded to client")
         from apps.disputes.models import Dispute
@@ -380,4 +407,132 @@ def complete_refund(reference, data, actor=None, note=""):
             milestone_id=txn.milestone_id,
             status__in=[Dispute.Status.PENDING_REFUND, Dispute.Status.REFUND_FAILED],
         ).update(status=Dispute.Status.RESOLVED_REFUND, resolved_at=timezone.now())
+    return txn
+
+
+def _validate_reconciliation_result(txn, data):
+    if (
+        txn.kind == Transaction.Kind.PAYOUT
+        and str(data.get("reference", "")) != txn.reference
+    ):
+        raise ValueError("Paystack reconciliation reference does not match the transaction")
+    try:
+        amount = int(data.get("amount", 0))
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Paystack reconciliation returned an invalid amount") from exc
+    if amount != txn.amount:
+        raise ValueError("Paystack reconciliation amount does not match the transaction")
+    if data.get("currency") != txn.currency:
+        raise ValueError("Paystack reconciliation currency does not match the transaction")
+    if txn.kind == Transaction.Kind.REFUND:
+        funding = (
+            txn.milestone.transactions.filter(
+                kind=Transaction.Kind.FUNDING, status=Transaction.Status.SUCCESS
+            )
+            .exclude(reference__startswith="VPR_")
+            .first()
+        )
+        source = data.get("transaction")
+        if isinstance(source, dict):
+            source = source.get("reference") or source.get("id")
+        if source is not None and funding and str(source) not in {
+            funding.reference,
+            funding.paystack_id,
+        }:
+            raise ValueError("Paystack refund belongs to a different funding transaction")
+
+
+def _find_refund_for_transaction(txn):
+    funding = (
+        txn.milestone.transactions.filter(kind=Transaction.Kind.FUNDING, status=Transaction.Status.SUCCESS)
+        .exclude(reference__startswith="VPR_")
+        .first()
+    )
+    if funding is None or not funding.paystack_id:
+        raise ValueError("Cannot reconcile refund without a confirmed Paystack funding ID")
+
+    start = (txn.created_at - timedelta(days=1)).date().isoformat()
+    end = timezone.now().date().isoformat()
+    for page in range(1, 21):
+        refunds = paystack.list_refunds(
+            from_date=start,
+            to_date=end,
+            page=page,
+            per_page=100,
+        )
+        if not isinstance(refunds, list):
+            raise ValueError("Paystack refund list returned an unexpected response")
+        matches = []
+        for refund in refunds:
+            source = refund.get("transaction")
+            if isinstance(source, dict):
+                source = source.get("reference") or source.get("id")
+            if str(source) in {funding.reference, funding.paystack_id}:
+                matches.append(refund)
+        if len(matches) > 1:
+            raise ValueError("Multiple Paystack refunds match this funding transaction")
+        if matches:
+            refund_id = matches[0].get("id")
+            if not refund_id:
+                raise ValueError("Matching Paystack refund has no provider ID")
+            return paystack.fetch_refund(refund_id)
+        if len(refunds) < 100:
+            break
+    return None
+
+
+def _record_reconciliation(txn, data=None, error=""):
+    updates = {
+        "last_reconciled_at": timezone.now(),
+        "reconciliation_error": error,
+        "updated_at": timezone.now(),
+    }
+    if data is not None:
+        updates["gateway_response"] = data
+    Transaction.objects.filter(pk=txn.pk).update(**updates)
+
+
+def reconcile_provider_transaction(transaction_id):
+    txn = Transaction.objects.select_related("milestone").get(pk=transaction_id)
+    if txn.kind == Transaction.Kind.PAYOUT:
+        if txn.status not in {Transaction.Status.PENDING, Transaction.Status.SUCCESS}:
+            raise ValueError("Only pending or recently successful payouts can be reconciled")
+    elif txn.kind == Transaction.Kind.REFUND and txn.status == Transaction.Status.PENDING:
+        pass
+    else:
+        raise ValueError("Only pending refunds and pending/recent successful payouts can be reconciled")
+
+    try:
+        if txn.kind == Transaction.Kind.PAYOUT:
+            data = paystack.verify_transfer(txn.reference)
+        elif txn.paystack_id:
+            data = paystack.fetch_refund(txn.paystack_id)
+        else:
+            data = _find_refund_for_transaction(txn)
+            if data is None:
+                raise ValueError("No matching Paystack refund was found; transaction remains pending")
+
+        _validate_reconciliation_result(txn, data)
+        status = data.get("status")
+        if txn.kind == Transaction.Kind.PAYOUT:
+            if status == "success":
+                txn = complete_payout(txn.reference, data)
+            elif status == "failed":
+                txn = fail_payout(txn.reference, data)
+            elif status == "reversed":
+                txn = fail_payout(txn.reference, data, reversed_=True)
+            elif status not in {"pending", "otp", "received", "processing"}:
+                raise ValueError(f"Unrecognized Paystack transfer status: {status!r}")
+        elif status in {"processed", "success"}:
+            txn = complete_refund(txn.reference, data)
+        elif status in {"failed", "rejected"}:
+            txn = fail_refund(txn.reference, data)
+        elif status not in {"pending", "processing", "needs_attention"}:
+            raise ValueError(f"Unrecognized Paystack refund status: {status!r}")
+        _record_reconciliation(txn, data)
+    except (ValueError, paystack.PaystackError) as exc:
+        _record_reconciliation(txn, error=str(exc))
+        raise
+
+    txn.refresh_from_db()
     return txn

@@ -1,10 +1,14 @@
+from datetime import timedelta
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from apps.core.notifications import queue_dispute_response_notices
 from apps.payments import paystack
 from apps.payments.models import Transaction
 from apps.payments.services import refund_milestone, release_milestone
@@ -41,6 +45,46 @@ def raise_dispute(request, pk):
 
 @login_required
 @require_POST
+def respond_dispute(request, pk):
+    reason = request.POST.get("response_note", "").strip()
+    if not reason:
+        messages.error(request, "Please describe your response.")
+        return redirect("dashboard")
+
+    with transaction.atomic():
+        dispute = get_object_or_404(
+            Dispute.objects.select_for_update().select_related(
+                "milestone__project__client", "milestone__project__freelancer", "raised_by"
+            ),
+            pk=pk,
+        )
+        milestone = dispute.milestone
+        if not milestone.project.is_party(request.user):
+            raise PermissionDenied
+        if dispute.raised_by_id == request.user.pk:
+            raise PermissionDenied("Only the other party can respond to a dispute")
+        if dispute.status != Dispute.Status.OPEN:
+            messages.error(request, "This dispute is no longer open for responses.")
+            return redirect(milestone.project)
+        if dispute.responded_at:
+            messages.error(request, "A response has already been submitted.")
+            return redirect(milestone.project)
+        if timezone.now() > dispute.created_at + timedelta(days=7):
+            messages.error(request, "The 7-day response window has closed.")
+            return redirect(milestone.project)
+
+        dispute.response_note = reason
+        dispute.responded_by = request.user
+        dispute.responded_at = timezone.now()
+        dispute.save(update_fields=["response_note", "responded_by", "responded_at"])
+        queue_dispute_response_notices(dispute)
+
+    messages.success(request, "Your response was recorded and sent for admin review.")
+    return redirect(milestone.project)
+
+
+@login_required
+@require_POST
 def resolve_dispute(request, pk, outcome):
     """Staff (admin) decides: release to freelancer or refund the client."""
     if not request.user.is_staff:
@@ -52,6 +96,12 @@ def resolve_dispute(request, pk, outcome):
         d = get_object_or_404(
             Dispute.objects.select_for_update(), pk=pk, status=Dispute.Status.OPEN
         )
+        if not d.responded_at and timezone.now() < d.created_at + timedelta(days=7):
+            messages.error(
+                request,
+                "Wait for the other party's response or the 7-day response window to end.",
+            )
+            return redirect(d.milestone.project)
         if outcome == "release":
             transition(
                 d.milestone_id,
@@ -72,7 +122,10 @@ def resolve_dispute(request, pk, outcome):
             txn = release_milestone(d.milestone_id, actor=request.user)
         else:
             txn = refund_milestone(
-                d.milestone_id, actor=request.user, note=f"Dispute resolution: {note}"
+                d.milestone_id,
+                actor=request.user,
+                note=f"Dispute resolution: {note}",
+                refund_client_fee=request.POST.get("refund_client_fee") == "yes",
             )
     except (InvalidTransitionError, ValueError, paystack.PaystackError) as exc:
         messages.error(request, f"Resolution is still pending confirmation: {exc}")

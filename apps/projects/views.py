@@ -8,6 +8,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.payments import paystack
+from apps.payments.fees import calculate_client_surcharge
 from apps.payments.services import release_milestone
 
 from .forms import MilestoneFormSet, ProjectForm, SubmitWorkForm
@@ -55,14 +56,23 @@ def _milestone_for(request, pk):
 @login_required
 def project_detail(request, pk):
     project = get_object_or_404(Project.objects.select_related("client", "freelancer"), pk=pk)
-    if not project.is_party(request.user):
+    if not project.is_party(request.user) and not request.user.is_staff:
         raise PermissionDenied
+    milestones = list(
+        project.milestones.prefetch_related(
+            "activity", "transactions", "disputes__raised_by", "disputes__responded_by"
+        )
+    )
+    for milestone in milestones:
+        milestone.client_fee_quote = calculate_client_surcharge(
+            milestone.amount, project.currency
+        )
     return render(
         request,
         "projects/detail.html",
         {
             "project": project,
-            "milestones": project.milestones.prefetch_related("activity", "transactions"),
+            "milestones": milestones,
             "invite_url": request.build_absolute_uri(f"/projects/join/{project.invite_code}/"),
             "payout_mode": settings.PAYOUT_MODE,
         },
@@ -147,6 +157,7 @@ def milestone_remove(request, pk):
 def _card(request, m):
     """Re-render one milestone card (HTMX swap target)."""
     m.refresh_from_db()
+    m.client_fee_quote = calculate_client_surcharge(m.amount, m.project.currency)
     return render(
         request,
         "partials/milestone_card.html",

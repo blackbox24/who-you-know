@@ -15,6 +15,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import PayoutAccount, User
+from apps.core.models import EmailOutbox
 from apps.disputes.admin import DisputeAdmin
 from apps.disputes.models import Dispute
 from apps.payments import services
@@ -31,7 +32,11 @@ def sign(body):
 
 
 @override_settings(
-    PAYSTACK_SECRET_KEY=SECRET, PAYOUT_MODE="simulated", SITE_URL="http://testserver"
+    DEBUG=True,
+    PAYSTACK_SECRET_KEY=SECRET,
+    PAYOUT_MODE="simulated",
+    SITE_URL="http://testserver",
+    OPS_EMAIL="ops@example.com",
 )
 class EscrowFlowTests(TestCase):
     def setUp(self):
@@ -69,16 +74,188 @@ class EscrowFlowTests(TestCase):
             HTTP_X_PAYSTACK_SIGNATURE=sign(body),
         )
 
-    def _fund_and_dispute(self):
+    def _fund_and_dispute(self, responded=True):
         funding = self._fund()
         services.confirm_funding(
             funding.reference,
-            {"status": "success", "amount": self.m.amount, "currency": self.m.project.currency},
+            {
+                "status": "success",
+                "amount": funding.amount,
+                "currency": self.m.project.currency,
+            },
         )
         transition(self.m.pk, S.DISPUTED, actor=self.client_user, note="Dispute opened")
-        return Dispute.objects.create(
+        dispute = Dispute.objects.create(
             milestone=self.m, raised_by=self.client_user, reason="Work is disputed"
         )
+        if responded:
+            dispute.response_note = "The work was delivered as agreed."
+            dispute.responded_by = self.free
+            dispute.responded_at = timezone.now()
+            dispute.save(update_fields=["response_note", "responded_by", "responded_at"])
+        return dispute
+
+    @override_settings(CLIENT_FEE_SCHEDULE={"GHS": (100, 25, 0)})
+    def test_client_surcharge_is_charged_on_top_but_not_credited_to_escrow(self):
+        with mock.patch(
+            "apps.payments.paystack.initialize_transaction",
+            return_value={
+                "authorization_url": "https://checkout.paystack.com/x",
+                "access_code": "ac",
+            },
+        ) as initialize:
+            services.start_funding(self.m, self.client_user)
+
+        funding = Transaction.objects.get(kind=Transaction.Kind.FUNDING)
+        self.assertEqual(funding.principal_amount, self.m.amount)
+        self.assertEqual(funding.client_fee_amount, 531)
+        self.assertEqual(funding.amount, self.m.amount + 531)
+        self.assertEqual(initialize.call_args.kwargs["amount"], funding.amount)
+
+        services.confirm_funding(
+            funding.reference,
+            {
+                "id": 101,
+                "status": "success",
+                "amount": funding.amount,
+                "currency": "GHS",
+                "fees": 200,
+            },
+        )
+        self.m.refresh_from_db()
+        self.assertEqual(self.m.escrow_balance, self.m.amount)
+        self.assertEqual(funding.client_fee_amount, 531)
+        self.assertEqual(EmailOutbox.objects.count(), 0)
+
+    @override_settings(CLIENT_FEE_SCHEDULE={"GHS": (1000, 0, 50)})
+    def test_client_surcharge_respects_configured_cap(self):
+        self.assertEqual(services.calculate_client_surcharge(50000, "GHS"), 50)
+
+    @override_settings(CLIENT_FEE_SCHEDULE={"GHS": (100, 25, 0)})
+    def test_provider_fee_shortfall_queues_one_operations_alert(self):
+        funding = self._fund()
+        services.confirm_funding(
+            funding.reference,
+            {
+                "id": 102,
+                "status": "success",
+                "amount": funding.amount,
+                "currency": "GHS",
+                "fees": funding.client_fee_amount + 1,
+            },
+        )
+
+        alert = EmailOutbox.objects.get(kind="provider-fee-shortfall")
+        self.assertEqual(alert.recipient, "ops@example.com")
+        self.assertIn(funding.reference, alert.body)
+
+    @override_settings(PAYOUT_MODE="paystack", CLIENT_FEE_SCHEDULE={"GHS": (100, 25, 0)})
+    def test_refund_can_include_client_fee_and_preserves_choice_on_retry(self):
+        funding = self._fund()
+        services.confirm_funding(
+            funding.reference,
+            {
+                "id": 103,
+                "status": "success",
+                "amount": funding.amount,
+                "currency": "GHS",
+            },
+        )
+        transition(self.m.pk, S.DISPUTED)
+        with (
+            mock.patch(
+                "apps.payments.paystack.create_refund",
+                side_effect=services.paystack.PaystackError("Paystack unavailable"),
+            ),
+            self.assertRaises(services.paystack.PaystackError),
+        ):
+            services.refund_milestone(self.m.pk, refund_client_fee=True)
+        original = Transaction.objects.get(kind=Transaction.Kind.REFUND)
+        self.assertEqual(original.principal_amount, self.m.amount)
+        self.assertEqual(original.client_fee_amount, funding.client_fee_amount)
+        self.assertEqual(original.amount, funding.amount)
+
+        original.status = Transaction.Status.FAILED
+        original.save(update_fields=["status"])
+        with mock.patch(
+            "apps.payments.paystack.create_refund",
+            return_value={"id": 104, "status": "pending"},
+        ) as create_refund:
+            retry = services.refund_milestone(self.m.pk)
+
+        self.assertEqual(retry.client_fee_amount, original.client_fee_amount)
+        self.assertEqual(retry.amount, original.amount)
+        self.assertEqual(create_refund.call_args.kwargs["amount"], original.amount)
+
+    @override_settings(CLIENT_FEE_SCHEDULE={"GHS": (100, 25, 0)})
+    def test_staff_can_choose_whether_dispute_refund_includes_client_fee(self):
+        dispute = self._fund_and_dispute()
+        staff = User.objects.create_user(
+            "fee-review-staff", "fee-review@example.com", "pw12345!x", is_staff=True
+        )
+        self.client.force_login(staff)
+
+        response = self.client.post(
+            reverse("disputes:resolve", args=[dispute.pk, "refund"]),
+            {"note": "Refund principal and surcharge", "refund_client_fee": "yes"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        refund = Transaction.objects.get(kind=Transaction.Kind.REFUND)
+        self.assertEqual(refund.principal_amount, self.m.amount)
+        self.assertEqual(refund.client_fee_amount, 531)
+        self.assertEqual(refund.amount, self.m.amount + 531)
+        self.m.refresh_from_db()
+        self.assertEqual(self.m.escrow_balance, 0)
+
+    @override_settings(CLIENT_FEE_SCHEDULE={"GHS": (100, 25, 0)})
+    def test_staff_can_retain_client_fee_when_refunding_dispute(self):
+        dispute = self._fund_and_dispute()
+        staff = User.objects.create_user(
+            "retain-fee-staff", "retain-fee@example.com", "pw12345!x", is_staff=True
+        )
+        self.client.force_login(staff)
+
+        response = self.client.post(
+            reverse("disputes:resolve", args=[dispute.pk, "refund"]),
+            {"note": "Refund principal only"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        refund = Transaction.objects.get(kind=Transaction.Kind.REFUND)
+        self.assertEqual(refund.principal_amount, self.m.amount)
+        self.assertEqual(refund.client_fee_amount, 0)
+        self.assertEqual(refund.amount, self.m.amount)
+
+    def test_other_party_can_respond_to_dispute_and_alerts_are_queued(self):
+        dispute = self._fund_and_dispute(responded=False)
+        self.client.force_login(self.free)
+
+        response = self.client.post(
+            reverse("disputes:respond", args=[dispute.pk]),
+            {"response_note": "I delivered the agreed work."},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        dispute.refresh_from_db()
+        self.assertEqual(dispute.responded_by, self.free)
+        self.assertEqual(dispute.response_note, "I delivered the agreed work.")
+        self.assertIsNotNone(dispute.responded_at)
+        self.assertEqual(EmailOutbox.objects.count(), 2)
+
+    def test_admin_cannot_resolve_dispute_before_response_window_or_reply(self):
+        dispute = self._fund_and_dispute(responded=False)
+        staff = User.objects.create_user("early-staff", "early@example.com", "pw12345!x", is_staff=True)
+        self.client.force_login(staff)
+
+        response = self.client.post(
+            reverse("disputes:resolve", args=[dispute.pk, "refund"]), {"note": "Refund"}
+        )
+
+        self.assertEqual(response.status_code, 302)
+        dispute.refresh_from_db()
+        self.assertEqual(dispute.status, Dispute.Status.OPEN)
+        self.assertFalse(self.m.transactions.filter(kind=Transaction.Kind.REFUND).exists())
 
     def test_full_flow_fund_submit_approve_release(self):
         txn = self._fund()
@@ -127,6 +304,54 @@ class EscrowFlowTests(TestCase):
         services.confirm_funding(txn.reference, payload["data"])  # callback racing the webhook
         self.assertEqual(LedgerEntry.objects.count(), 1)
         self.assertEqual(WebhookEvent.objects.count(), 1)
+
+    def test_failed_webhook_is_retried_on_paystack_redelivery(self):
+        txn = self._fund()
+        payload = {
+            "event": "charge.success",
+            "data": {
+                "id": 19,
+                "reference": txn.reference,
+                "status": "success",
+                "amount": self.m.amount,
+                "currency": self.m.project.currency,
+            },
+        }
+        with mock.patch(
+            "apps.payments.webhooks.handle_event",
+            side_effect=[RuntimeError("temporary handler failure"), None],
+        ):
+            first = self._webhook(payload)
+            event = WebhookEvent.objects.get()
+            self.assertEqual(first.status_code, 503)
+            self.assertEqual(event.attempts, 1)
+            self.assertIsNone(event.processed_at)
+            self.assertTrue(event.error)
+
+            second = self._webhook(payload)
+
+        event.refresh_from_db()
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(event.attempts, 2)
+        self.assertIsNotNone(event.processed_at)
+        self.assertEqual(event.error, "")
+
+    def test_retry_command_processes_due_unprocessed_webhook(self):
+        event = WebhookEvent.objects.create(
+            event="charge.success",
+            dedupe_key="charge.success:retry-me:success",
+            payload={"data": {"reference": "VPF_missing"}},
+            next_attempt_at=timezone.now() - timedelta(minutes=1),
+        )
+        output = StringIO()
+        with mock.patch("apps.payments.webhooks.handle_event") as dispatch:
+            call_command("retry_unprocessed_webhooks", stdout=output)
+
+        event.refresh_from_db()
+        self.assertIsNotNone(event.processed_at)
+        self.assertEqual(event.attempts, 1)
+        dispatch.assert_called_once_with("charge.success", {"reference": "VPF_missing"})
+        self.assertIn("Processed=1, still_failing=0", output.getvalue())
 
     def test_only_one_pending_funding_attempt_per_milestone(self):
         txn = self._fund()
@@ -241,6 +466,30 @@ class EscrowFlowTests(TestCase):
         self.assertEqual(txn.status, Transaction.Status.PENDING)
         self.assertIn("errors=1", output.getvalue())
         self.assertIn("verification failed", error_output.getvalue())
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        OPS_EMAIL="ops@example.com",
+    )
+    def test_paystack_balance_shortfall_alerts_ops_and_fails_command(self):
+        funding = self._fund()
+        services.confirm_funding(
+            funding.reference,
+            {"id": 55, "status": "success", "amount": self.m.amount, "currency": "GHS"},
+        )
+        output = StringIO()
+        with (
+            mock.patch(
+                "apps.payments.paystack.fetch_balance",
+                return_value=[{"currency": "GHS", "balance": self.m.amount - 100}],
+            ),
+            self.assertRaisesMessage(CommandError, "does not cover escrow liabilities"),
+        ):
+            call_command("reconcile_paystack_balance", stdout=output)
+
+        self.assertIn("shortfall=100", output.getvalue())
+        email = EmailOutbox.objects.get(kind="paystack-balance-review")
+        self.assertEqual(email.status, EmailOutbox.Status.SENT)
 
     def test_charge_failed_webhook_releases_funding_retry(self):
         txn = self._fund()
@@ -388,6 +637,106 @@ class EscrowFlowTests(TestCase):
         self.m.refresh_from_db()
         self.assertEqual(self.m.status, S.APPROVED)
         self.assertEqual(self.m.escrow_balance, 50000)  # money still held, retry possible
+
+    @override_settings(PAYOUT_MODE="paystack")
+    def test_pending_transfer_is_reconciled_from_paystack(self):
+        funding = self._fund()
+        services.confirm_funding(
+            funding.reference,
+            {"id": 31, "status": "success", "amount": self.m.amount, "currency": "GHS"},
+        )
+        funding.refresh_from_db()
+        transition(self.m.pk, S.SUBMITTED)
+        transition(self.m.pk, S.APPROVED)
+        self.payout_account.paystack_recipient_code = "RCP_reconcile"
+        self.payout_account.save(update_fields=["paystack_recipient_code"])
+        with mock.patch(
+            "apps.payments.paystack.initiate_transfer",
+            return_value={"transfer_code": "TRF_reconcile", "id": 32, "status": "pending"},
+        ):
+            payout = services.release_milestone(self.m.pk)
+
+        with mock.patch(
+            "apps.payments.paystack.verify_transfer",
+            return_value={
+                "reference": payout.reference,
+                "status": "success",
+                "amount": payout.amount,
+                "currency": payout.currency,
+            },
+        ) as verify:
+            reconciled = services.reconcile_provider_transaction(payout.pk)
+
+        verify.assert_called_once_with(payout.reference)
+        self.assertEqual(reconciled.status, Transaction.Status.SUCCESS)
+        self.assertIsNotNone(reconciled.last_reconciled_at)
+        self.m.refresh_from_db()
+        self.assertEqual(self.m.escrow_balance, 0)
+        self.assertEqual(self.m.status, S.RELEASED)
+
+    @override_settings(PAYOUT_MODE="paystack")
+    def test_pending_refund_is_reconciled_without_creating_another_refund(self):
+        funding = self._fund()
+        services.confirm_funding(
+            funding.reference,
+            {"id": 41, "status": "success", "amount": self.m.amount, "currency": "GHS"},
+        )
+        funding.refresh_from_db()
+        transition(self.m.pk, S.DISPUTED)
+        refund = Transaction.objects.create(
+            milestone=self.m,
+            kind=Transaction.Kind.REFUND,
+            reference="VPX_reconcile",
+            amount=self.m.amount,
+            currency="GHS",
+            paystack_id="42",
+        )
+        with mock.patch(
+            "apps.payments.paystack.fetch_refund",
+            return_value={
+                "id": 42,
+                "status": "processed",
+                "amount": refund.amount,
+                "currency": refund.currency,
+                "transaction": funding.paystack_id,
+            },
+        ) as fetch:
+            reconciled = services.reconcile_provider_transaction(refund.pk)
+
+        fetch.assert_called_once_with("42")
+        self.assertEqual(reconciled.status, Transaction.Status.SUCCESS)
+        self.assertEqual(Transaction.objects.filter(kind=Transaction.Kind.REFUND).count(), 1)
+        self.m.refresh_from_db()
+        self.assertEqual(self.m.escrow_balance, 0)
+        self.assertEqual(self.m.status, S.REFUNDED)
+
+    @override_settings(PAYOUT_MODE="paystack")
+    def test_reconciliation_amount_mismatch_does_not_finalize_payout(self):
+        payout = Transaction.objects.create(
+            milestone=self.m,
+            kind=Transaction.Kind.PAYOUT,
+            reference="VPP_mismatch",
+            amount=self.m.amount,
+            currency="GHS",
+        )
+        with (
+            mock.patch(
+                "apps.payments.paystack.verify_transfer",
+                return_value={
+                    "reference": payout.reference,
+                    "status": "success",
+                    "amount": payout.amount - 1,
+                    "currency": payout.currency,
+                },
+            ),
+            self.assertRaisesMessage(ValueError, "amount does not match"),
+        ):
+            services.reconcile_provider_transaction(payout.pk)
+
+        payout.refresh_from_db()
+        self.assertEqual(payout.status, Transaction.Status.PENDING)
+        self.assertTrue(payout.reconciliation_error)
+        self.assertEqual(self.m.status, S.PENDING_FUNDING)
 
     def test_dispute_then_refund(self):
         txn = self._fund()

@@ -104,11 +104,36 @@ def initiate_transfer(*, amount, recipient_code, reference, reason, currency):
     )
 
 
+def verify_transfer(reference):
+    return _request("GET", f"/transfer/verify/{reference}")
+
+
 def create_refund(*, transaction_reference, amount=None):
     payload = {"transaction": transaction_reference}
     if amount:
         payload["amount"] = amount
     return _request("POST", "/refund", json=payload)
+
+
+def fetch_refund(refund_id):
+    return _request("GET", f"/refund/{refund_id}")
+
+
+def list_refunds(*, from_date, to_date, page=1, per_page=100):
+    return _request(
+        "GET",
+        "/refund",
+        params={
+            "from": from_date,
+            "to": to_date,
+            "page": page,
+            "perPage": per_page,
+        },
+    )
+
+
+def fetch_balance():
+    return _request("GET", "/balance")
 
 
 # --- Webhooks --------------------------------------------------------------

@@ -4,14 +4,25 @@ from pathlib import Path
 
 import dj_database_url
 from decouple import Csv, config
+from django.core.exceptions import ImproperlyConfigured
 from django.core.management.utils import get_random_secret_key
+
+from config.deployment import validate_deployment_settings
+from config.fees import parse_client_fee_schedule
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-SECRET_KEY = config("DJANGO_SECRET_KEY", default=get_random_secret_key())
-DEBUG = config("DJANGO_DEBUG", default=True, cast=bool)
-ALLOWED_HOSTS = config("DJANGO_ALLOWED_HOSTS", default="localhost,127.0.0.1", cast=Csv())
+DEBUG = config("DJANGO_DEBUG", default=False, cast=bool)
+SECRET_KEY = config("DJANGO_SECRET_KEY", default="")
+if not SECRET_KEY:
+    if DEBUG:
+        SECRET_KEY = get_random_secret_key()
+    else:
+        raise ImproperlyConfigured("DJANGO_SECRET_KEY is required when DJANGO_DEBUG=False.")
+ALLOWED_HOSTS = config(
+    "DJANGO_ALLOWED_HOSTS", default="localhost,127.0.0.1" if DEBUG else "", cast=Csv()
+)
 CSRF_TRUSTED_ORIGINS = config("DJANGO_CSRF_TRUSTED_ORIGINS", default="", cast=Csv())
 
 INSTALLED_APPS = [
@@ -90,8 +101,23 @@ STORAGES = {
 }
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-EMAIL_BACKEND = config("EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend")
+EMAIL_BACKEND = config(
+    "EMAIL_BACKEND",
+    default=(
+        "django.core.mail.backends.console.EmailBackend"
+        if DEBUG
+        else "django.core.mail.backends.smtp.EmailBackend"
+    ),
+)
+EMAIL_HOST = config("EMAIL_HOST", default="")
+EMAIL_PORT = config("EMAIL_PORT", default=587, cast=int)
+EMAIL_HOST_USER = config("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = config("EMAIL_HOST_PASSWORD", default="")
+EMAIL_USE_TLS = config("EMAIL_USE_TLS", default=not DEBUG, cast=bool)
+EMAIL_USE_SSL = config("EMAIL_USE_SSL", default=False, cast=bool)
+EMAIL_TIMEOUT = config("EMAIL_TIMEOUT", default=20, cast=int)
 DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="VaultPay <no-reply@vaultpay.local>")
+OPS_EMAIL = config("OPS_EMAIL", default="")
 
 # --- Paystack -------------------------------------------------------------
 PAYSTACK_SECRET_KEY = config("PAYSTACK_SECRET_KEY", default="")
@@ -100,11 +126,27 @@ PAYSTACK_BASE_URL = "https://api.paystack.co"
 # GHS for a Ghana Paystack business, NGN for Nigeria. Amounts are stored in
 # the minor unit (pesewas / kobo) as integers — never floats.
 VAULTPAY_CURRENCY = config("VAULTPAY_CURRENCY", default="GHS")
-# "paystack" = real Transfers API (needs a Registered Business + OTP disabled).
-# "simulated" = mark payouts as sent without calling Paystack, for demos on a
-# Starter Business. The UI labels simulated payouts clearly.
-PAYOUT_MODE = config("PAYOUT_MODE", default="simulated")
-SITE_URL = config("SITE_URL", default="http://localhost:8000")
+CLIENT_FEE_SCHEDULE = parse_client_fee_schedule(config("CLIENT_FEE_SCHEDULE", default=""))
+# "paystack" = Transfers and Refunds through Paystack.
+# "simulated" = local/test-only bookkeeping; never moves money.
+PAYOUT_MODE = config("PAYOUT_MODE", default="simulated" if DEBUG else "")
+SITE_URL = config("SITE_URL", default="http://localhost:8000" if DEBUG else "")
+
+validate_deployment_settings(
+    debug=DEBUG,
+    secret_key=SECRET_KEY,
+    database_url=DATABASE_URL,
+    allowed_hosts=ALLOWED_HOSTS,
+    site_url=SITE_URL,
+    payout_mode=PAYOUT_MODE,
+    paystack_secret_key=PAYSTACK_SECRET_KEY,
+    email_backend=EMAIL_BACKEND,
+    email_host=EMAIL_HOST,
+    default_from_email=DEFAULT_FROM_EMAIL,
+    operations_email=OPS_EMAIL,
+    client_fee_schedule=CLIENT_FEE_SCHEDULE,
+    vaultpay_currency=VAULTPAY_CURRENCY,
+)
 
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

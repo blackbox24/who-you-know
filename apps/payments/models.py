@@ -3,6 +3,7 @@ import uuid
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
+from django.utils import timezone
 
 
 def new_reference(prefix):
@@ -49,6 +50,8 @@ class Transaction(models.Model):
     # Our reference — also used as Paystack's idempotency key for transfers.
     reference = models.CharField(max_length=64, unique=True)
     amount = models.PositiveBigIntegerField(help_text="Minor units")
+    principal_amount = models.PositiveBigIntegerField(default=0, help_text="Escrow principal")
+    client_fee_amount = models.PositiveBigIntegerField(default=0, help_text="Client-paid surcharge")
     currency = models.CharField(max_length=3, default="GHS")
     paystack_id = models.CharField(max_length=50, blank=True)
     paystack_access_code = models.CharField(max_length=50, blank=True)
@@ -56,6 +59,8 @@ class Transaction(models.Model):
     fees = models.PositiveBigIntegerField(default=0)
     simulated = models.BooleanField(default=False)
     gateway_response = models.JSONField(default=dict, blank=True)
+    last_reconciled_at = models.DateTimeField(null=True, blank=True)
+    reconciliation_error = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -123,6 +128,8 @@ class WebhookEvent(models.Model):
     payload = models.JSONField()
     processed_at = models.DateTimeField(null=True, blank=True)
     error = models.TextField(blank=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    next_attempt_at = models.DateTimeField(default=timezone.now, null=True, blank=True, db_index=True)
     received_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
