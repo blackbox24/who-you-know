@@ -47,9 +47,11 @@ def handle_event(event, data):
         if txn:
             services.complete_refund(txn.reference, data)
     elif event == "refund.failed":
-        Transaction.objects.filter(
+        txn = Transaction.objects.filter(
             kind=Transaction.Kind.REFUND, paystack_id=str(data.get("id", ""))
-        ).update(status=Transaction.Status.FAILED, gateway_response=data)
+        ).first()
+        if txn:
+            services.fail_refund(txn.reference, data)
 
 
 @csrf_exempt

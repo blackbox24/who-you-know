@@ -68,6 +68,11 @@ class Transaction(models.Model):
                 condition=Q(kind="funding", status="pending"),
                 name="one_pending_funding_per_milestone",
             ),
+            models.UniqueConstraint(
+                fields=["milestone"],
+                condition=Q(kind="refund", status="pending"),
+                name="one_pending_refund_per_milestone",
+            ),
         ]
 
     def __str__(self):

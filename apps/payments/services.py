@@ -14,6 +14,7 @@ from django.conf import settings
 from django.db import IntegrityError
 from django.db import transaction as db_tx
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.projects.models import Milestone
 from apps.projects.services import transition
@@ -23,6 +24,14 @@ from .models import LedgerEntry, Transaction, new_reference
 
 log = logging.getLogger("apps.payments")
 S = Milestone.Status
+
+
+def _finalize_dispute_resolution(milestone_id, pending_status, final_status):
+    from apps.disputes.models import Dispute
+
+    Dispute.objects.filter(milestone_id=milestone_id, status=pending_status).update(
+        status=final_status, resolved_at=timezone.now()
+    )
 
 
 # --- Funding ---------------------------------------------------------------
@@ -202,7 +211,7 @@ def complete_payout(reference, data):
         txn = Transaction.objects.select_for_update().get(
             reference=reference, kind=Transaction.Kind.PAYOUT
         )
-        if txn.status == Transaction.Status.SUCCESS:
+        if txn.status in (Transaction.Status.SUCCESS, Transaction.Status.REVERSED):
             return txn
         txn.status = Transaction.Status.SUCCESS
         txn.gateway_response = data
@@ -218,6 +227,13 @@ def complete_payout(reference, data):
             S.RELEASED,
             note="Simulated payout" if txn.simulated else "Transfer successful",
         )
+        from apps.disputes.models import Dispute
+
+        _finalize_dispute_resolution(
+            txn.milestone_id,
+            Dispute.Status.PENDING_RELEASE,
+            Dispute.Status.RESOLVED_RELEASE,
+        )
     return txn
 
 
@@ -229,7 +245,9 @@ def fail_payout(reference, data, reversed_=False):
         if txn.status in (Transaction.Status.FAILED, Transaction.Status.REVERSED):
             return txn
         was_success = txn.status == Transaction.Status.SUCCESS
-        txn.status = Transaction.Status.REVERSED if reversed_ else Transaction.Status.FAILED
+        txn.status = (
+            Transaction.Status.REVERSED if reversed_ or was_success else Transaction.Status.FAILED
+        )
         txn.gateway_response = data
         txn.save()
         if was_success:
@@ -249,6 +267,18 @@ def fail_payout(reference, data, reversed_=False):
                 entry_type=LedgerEntry.EntryType.ESCROW_IN,
                 amount=txn.amount,
             )
+            transition(
+                txn.milestone_id,
+                S.APPROVED,
+                note="Payout reversed; funds restored to escrow",
+                released_at=None,
+            )
+            from apps.disputes.models import Dispute
+
+            Dispute.objects.filter(
+                milestone_id=txn.milestone_id,
+                status=Dispute.Status.RESOLVED_RELEASE,
+            ).update(status=Dispute.Status.PENDING_RELEASE, resolved_at=None)
         else:
             transition(txn.milestone_id, S.APPROVED, note=f"Transfer {txn.status}; can be retried")
     return txn
@@ -256,29 +286,72 @@ def fail_payout(reference, data, reversed_=False):
 
 # --- Refunds ---------------------------------------------------------------
 def refund_milestone(milestone_id, actor=None, note=""):
-    m = Milestone.objects.get(pk=milestone_id)
-    funding = m.transactions.filter(
-        kind=Transaction.Kind.FUNDING, status=Transaction.Status.SUCCESS
-    ).first()
-    if funding is None:
-        raise ValueError("No successful funding to refund")
-    txn = Transaction.objects.create(
-        milestone=m,
-        initiated_by=actor,
-        kind=Transaction.Kind.REFUND,
-        reference=new_reference("VPX"),
-        amount=m.escrow_balance,
-        currency=funding.currency,
-        simulated=settings.PAYOUT_MODE != "paystack",
-    )
+    with db_tx.atomic():
+        m = Milestone.objects.select_for_update().get(pk=milestone_id)
+        previous_refund = m.transactions.filter(kind=Transaction.Kind.REFUND).first()
+        if previous_refund:
+            if previous_refund.status == Transaction.Status.SUCCESS:
+                return previous_refund
+            if previous_refund.status == Transaction.Status.PENDING:
+                raise ValueError("A refund is already being processed")
+        funding = (
+            m.transactions.filter(kind=Transaction.Kind.FUNDING, status=Transaction.Status.SUCCESS)
+            .exclude(reference__startswith="VPR_")
+            .first()
+        )
+        if funding is None:
+            raise ValueError("No successful funding to refund")
+        amount = m.escrow_balance
+        if amount <= 0:
+            raise ValueError("There is no escrow balance to refund")
+        try:
+            with db_tx.atomic():
+                txn = Transaction.objects.create(
+                    milestone=m,
+                    initiated_by=actor,
+                    kind=Transaction.Kind.REFUND,
+                    reference=new_reference("VPX"),
+                    amount=amount,
+                    currency=funding.currency,
+                    simulated=settings.PAYOUT_MODE != "paystack",
+                )
+        except IntegrityError as exc:
+            raise ValueError("A refund is already being processed") from exc
     if txn.simulated:
         return complete_refund(
             txn.reference, {"status": "processed", "simulated": True}, actor=actor, note=note
         )
-    data = paystack.create_refund(transaction_reference=funding.reference, amount=txn.amount)
-    Transaction.objects.filter(pk=txn.pk).update(
-        paystack_id=str(data.get("id", "")), gateway_response=data
-    )
+    try:
+        data = paystack.create_refund(transaction_reference=funding.reference, amount=txn.amount)
+    except paystack.PaystackError as exc:
+        txn.gateway_response = exc.response or {"error": str(exc)}
+        txn.save(update_fields=["gateway_response", "updated_at"])
+        raise
+    txn.paystack_id = str(data.get("id", ""))
+    txn.gateway_response = data
+    txn.save(update_fields=["paystack_id", "gateway_response", "updated_at"])
+    if data.get("status") in {"failed", "rejected"}:
+        return fail_refund(txn.reference, data)
+    if data.get("status") in {"processed", "success"}:
+        return complete_refund(txn.reference, data, actor=actor, note=note)
+    return txn
+
+
+def fail_refund(reference, data):
+    with db_tx.atomic():
+        txn = Transaction.objects.select_for_update().get(
+            reference=reference, kind=Transaction.Kind.REFUND
+        )
+        if txn.status in (Transaction.Status.SUCCESS, Transaction.Status.FAILED):
+            return txn
+        txn.status = Transaction.Status.FAILED
+        txn.gateway_response = data
+        txn.save(update_fields=["status", "gateway_response", "updated_at"])
+        from apps.disputes.models import Dispute
+
+        Dispute.objects.filter(
+            milestone_id=txn.milestone_id, status=Dispute.Status.PENDING_REFUND
+        ).update(status=Dispute.Status.REFUND_FAILED)
     return txn
 
 
@@ -288,6 +361,8 @@ def complete_refund(reference, data, actor=None, note=""):
             reference=reference, kind=Transaction.Kind.REFUND
         )
         if txn.status == Transaction.Status.SUCCESS:
+            return txn
+        if txn.status == Transaction.Status.REVERSED:
             return txn
         txn.status = Transaction.Status.SUCCESS
         txn.gateway_response = data
@@ -299,4 +374,10 @@ def complete_refund(reference, data, actor=None, note=""):
             amount=-txn.amount,
         )
         transition(txn.milestone_id, S.REFUNDED, actor=actor, note=note or "Refunded to client")
+        from apps.disputes.models import Dispute
+
+        Dispute.objects.filter(
+            milestone_id=txn.milestone_id,
+            status__in=[Dispute.Status.PENDING_REFUND, Dispute.Status.REFUND_FAILED],
+        ).update(status=Dispute.Status.RESOLVED_REFUND, resolved_at=timezone.now())
     return txn

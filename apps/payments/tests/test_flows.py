@@ -7,6 +7,7 @@ from io import StringIO
 from threading import Barrier
 from unittest import mock
 
+from django.contrib.admin.sites import AdminSite
 from django.core.management import CommandError, call_command
 from django.db import IntegrityError, close_old_connections, connection, transaction
 from django.test import TestCase, TransactionTestCase, override_settings
@@ -14,6 +15,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import PayoutAccount, User
+from apps.disputes.admin import DisputeAdmin
+from apps.disputes.models import Dispute
 from apps.payments import services
 from apps.payments.models import LedgerEntry, Transaction, WebhookEvent
 from apps.projects.models import Milestone, Project
@@ -64,6 +67,17 @@ class EscrowFlowTests(TestCase):
             body,
             content_type="application/json",
             HTTP_X_PAYSTACK_SIGNATURE=sign(body),
+        )
+
+    def _fund_and_dispute(self):
+        funding = self._fund()
+        services.confirm_funding(
+            funding.reference,
+            {"status": "success", "amount": self.m.amount, "currency": self.m.project.currency},
+        )
+        transition(self.m.pk, S.DISPUTED, actor=self.client_user, note="Dispute opened")
+        return Dispute.objects.create(
+            milestone=self.m, raised_by=self.client_user, reason="Work is disputed"
         )
 
     def test_full_flow_fund_submit_approve_release(self):
@@ -387,6 +401,167 @@ class EscrowFlowTests(TestCase):
         refund = services.refund_milestone(self.m.pk, actor=self.client_user)
         self.assertEqual(refund.initiated_by, self.client_user)
         self.m.refresh_from_db()
+        self.assertEqual(self.m.status, S.REFUNDED)
+        self.assertEqual(self.m.escrow_balance, 0)
+
+    @override_settings(PAYOUT_MODE="paystack")
+    def test_dispute_release_stays_pending_until_transfer_and_reopens_on_reversal(self):
+        dispute = self._fund_and_dispute()
+        self.payout_account.paystack_recipient_code = "RCP_dispute"
+        self.payout_account.save(update_fields=["paystack_recipient_code"])
+        staff = User.objects.create_user("staff", "staff@example.com", "pw12345!x", is_staff=True)
+        self.client.force_login(staff)
+
+        with mock.patch(
+            "apps.payments.paystack.initiate_transfer",
+            return_value={"transfer_code": "TRF_dispute", "id": 701, "status": "pending"},
+        ):
+            response = self.client.post(
+                reverse("disputes:resolve", args=[dispute.pk, "release"]), {"note": "Release"}
+            )
+
+        self.assertEqual(response.status_code, 302)
+        dispute.refresh_from_db()
+        self.m.refresh_from_db()
+        self.assertEqual(dispute.status, Dispute.Status.PENDING_RELEASE)
+        self.assertIsNone(dispute.resolved_at)
+        self.assertEqual(self.m.status, S.RELEASING)
+        first_payout = Transaction.objects.get(kind=Transaction.Kind.PAYOUT)
+
+        self._webhook(
+            {
+                "event": "transfer.failed",
+                "data": {"id": 701, "reference": first_payout.reference, "status": "failed"},
+            }
+        )
+        dispute.refresh_from_db()
+        self.m.refresh_from_db()
+        self.assertEqual(dispute.status, Dispute.Status.PENDING_RELEASE)
+        self.assertIsNone(dispute.resolved_at)
+        self.assertEqual(self.m.status, S.APPROVED)
+
+        with mock.patch(
+            "apps.payments.paystack.initiate_transfer",
+            return_value={"transfer_code": "TRF_retry", "id": 704, "status": "pending"},
+        ):
+            payout = services.release_milestone(self.m.pk, actor=staff)
+
+        self._webhook(
+            {
+                "event": "transfer.success",
+                "data": {"id": 704, "reference": payout.reference, "status": "success"},
+            }
+        )
+        dispute.refresh_from_db()
+        self.m.refresh_from_db()
+        self.assertEqual(dispute.status, Dispute.Status.RESOLVED_RELEASE)
+        self.assertIsNotNone(dispute.resolved_at)
+        self.assertEqual(self.m.status, S.RELEASED)
+
+        self._webhook(
+            {
+                "event": "transfer.reversed",
+                "data": {"id": 704, "reference": payout.reference, "status": "reversed"},
+            }
+        )
+        dispute.refresh_from_db()
+        self.m.refresh_from_db()
+        payout.refresh_from_db()
+        self.assertEqual(payout.status, Transaction.Status.REVERSED)
+        self.assertEqual(self.m.status, S.APPROVED)
+        self.assertIsNone(self.m.released_at)
+        self.assertEqual(self.m.escrow_balance, self.m.amount)
+        self.assertEqual(dispute.status, Dispute.Status.PENDING_RELEASE)
+        self.assertIsNone(dispute.resolved_at)
+
+    @override_settings(PAYOUT_MODE="paystack")
+    def test_refund_request_error_stays_pending_for_manual_review(self):
+        dispute = self._fund_and_dispute()
+        staff = User.objects.create_user(
+            "review-staff", "review-staff@example.com", "pw12345!x", is_staff=True
+        )
+        self.client.force_login(staff)
+        with mock.patch(
+            "apps.payments.paystack.create_refund",
+            side_effect=services.paystack.PaystackError("Paystack unavailable"),
+        ):
+            response = self.client.post(
+                reverse("disputes:resolve", args=[dispute.pk, "refund"]),
+                {"note": "Refund pending review"},
+            )
+
+        self.assertEqual(response.status_code, 302)
+        dispute.refresh_from_db()
+        refund = Transaction.objects.get(kind=Transaction.Kind.REFUND)
+        self.assertEqual(dispute.status, Dispute.Status.PENDING_REFUND)
+        self.assertEqual(refund.status, Transaction.Status.PENDING)
+        self.assertEqual(refund.gateway_response, {"error": "Paystack unavailable"})
+        with self.assertRaisesMessage(ValueError, "already being processed"):
+            services.refund_milestone(self.m.pk, actor=staff)
+
+    @override_settings(PAYOUT_MODE="paystack")
+    def test_failed_dispute_refund_can_be_reviewed_retried_and_confirmed(self):
+        dispute = self._fund_and_dispute()
+        staff = User.objects.create_user(
+            "refund-staff", "refund-staff@example.com", "pw12345!x", is_staff=True
+        )
+        self.client.force_login(staff)
+
+        with mock.patch(
+            "apps.payments.paystack.create_refund",
+            return_value={"id": 702, "status": "pending"},
+        ):
+            response = self.client.post(
+                reverse("disputes:resolve", args=[dispute.pk, "refund"]), {"note": "Refund"}
+            )
+        self.assertEqual(response.status_code, 302)
+        dispute.refresh_from_db()
+        self.m.refresh_from_db()
+        self.assertEqual(dispute.status, Dispute.Status.PENDING_REFUND)
+        self.assertIsNone(dispute.resolved_at)
+        self.assertEqual(self.m.status, S.DISPUTED)
+        with self.assertRaisesMessage(ValueError, "already being processed"):
+            services.refund_milestone(self.m.pk, actor=staff)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Transaction.objects.create(
+                milestone=self.m,
+                kind=Transaction.Kind.REFUND,
+                reference="duplicate-pending-refund",
+                amount=self.m.amount,
+            )
+
+        self._webhook({"event": "refund.failed", "data": {"id": 702, "status": "failed"}})
+        dispute.refresh_from_db()
+        self.assertEqual(dispute.status, Dispute.Status.REFUND_FAILED)
+        self.assertIsNone(dispute.resolved_at)
+
+        model_admin = DisputeAdmin(Dispute, AdminSite())
+        request = mock.Mock(user=staff)
+        with (
+            mock.patch.object(model_admin, "message_user"),
+            mock.patch(
+                "apps.payments.paystack.create_refund",
+                return_value={"id": 703, "status": "pending"},
+            ),
+        ):
+            model_admin.retry_failed_refunds(request, Dispute.objects.filter(pk=dispute.pk))
+
+        dispute.refresh_from_db()
+        self.assertEqual(dispute.status, Dispute.Status.PENDING_REFUND)
+        retry = Transaction.objects.get(paystack_id="703")
+        self._webhook(
+            {
+                "event": "refund.processed",
+                "data": {"id": 703, "status": "processed"},
+            }
+        )
+
+        dispute.refresh_from_db()
+        self.m.refresh_from_db()
+        retry.refresh_from_db()
+        self.assertEqual(retry.status, Transaction.Status.SUCCESS)
+        self.assertEqual(dispute.status, Dispute.Status.RESOLVED_REFUND)
+        self.assertIsNotNone(dispute.resolved_at)
         self.assertEqual(self.m.status, S.REFUNDED)
         self.assertEqual(self.m.escrow_balance, 0)
 

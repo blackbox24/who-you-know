@@ -3,9 +3,10 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect
-from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from apps.payments import paystack
+from apps.payments.models import Transaction
 from apps.payments.services import refund_milestone, release_milestone
 from apps.projects.models import Milestone
 from apps.projects.services import InvalidTransitionError, transition
@@ -44,23 +45,43 @@ def resolve_dispute(request, pk, outcome):
     """Staff (admin) decides: release to freelancer or refund the client."""
     if not request.user.is_staff:
         raise PermissionDenied
-    d = get_object_or_404(Dispute, pk=pk, status=Dispute.Status.OPEN)
-    note = request.POST.get("note", "")
-    if outcome == "release":
-        transition(
-            d.milestone_id,
-            Milestone.Status.APPROVED,
-            actor=request.user,
-            note=f"Dispute resolved: {note}",
-        )
-        release_milestone(d.milestone_id, actor=request.user)
-        d.status = Dispute.Status.RESOLVED_RELEASE
-    elif outcome == "refund":
-        refund_milestone(d.milestone_id, actor=request.user, note=f"Dispute resolved: {note}")
-        d.status = Dispute.Status.RESOLVED_REFUND
-    else:
+    if outcome not in {"release", "refund"}:
         raise PermissionDenied
-    d.resolution_note, d.resolved_by, d.resolved_at = note, request.user, timezone.now()
-    d.save()
-    messages.success(request, "Dispute resolved.")
+    note = request.POST.get("note", "")
+    with transaction.atomic():
+        d = get_object_or_404(
+            Dispute.objects.select_for_update(), pk=pk, status=Dispute.Status.OPEN
+        )
+        if outcome == "release":
+            transition(
+                d.milestone_id,
+                Milestone.Status.APPROVED,
+                actor=request.user,
+                note=f"Dispute resolution: {note}",
+            )
+            d.status = Dispute.Status.PENDING_RELEASE
+        else:
+            d.status = Dispute.Status.PENDING_REFUND
+        d.resolution_note = note
+        d.resolved_by = request.user
+        d.resolved_at = None
+        d.save(update_fields=["status", "resolution_note", "resolved_by", "resolved_at"])
+
+    try:
+        if outcome == "release":
+            txn = release_milestone(d.milestone_id, actor=request.user)
+        else:
+            txn = refund_milestone(
+                d.milestone_id, actor=request.user, note=f"Dispute resolution: {note}"
+            )
+    except (InvalidTransitionError, ValueError, paystack.PaystackError) as exc:
+        messages.error(request, f"Resolution is still pending confirmation: {exc}")
+        return redirect(d.milestone.project)
+
+    if txn.status == Transaction.Status.SUCCESS:
+        messages.success(request, "Dispute resolved after the payment was confirmed.")
+    elif txn.status == Transaction.Status.FAILED:
+        messages.warning(request, "Refund failed. Review it in the admin before retrying.")
+    else:
+        messages.info(request, "Dispute resolution is pending Paystack confirmation.")
     return redirect(d.milestone.project)

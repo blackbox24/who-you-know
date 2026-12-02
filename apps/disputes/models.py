@@ -5,6 +5,9 @@ from django.db import models
 class Dispute(models.Model):
     class Status(models.TextChoices):
         OPEN = "open", "Open"
+        PENDING_RELEASE = "pending_release", "Release pending"
+        PENDING_REFUND = "pending_refund", "Refund pending"
+        REFUND_FAILED = "refund_failed", "Refund failed — review required"
         RESOLVED_RELEASE = "resolved_release", "Resolved — paid to freelancer"
         RESOLVED_REFUND = "resolved_refund", "Resolved — refunded to client"
         WITHDRAWN = "withdrawn", "Withdrawn"

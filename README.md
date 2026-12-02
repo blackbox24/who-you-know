@@ -23,6 +23,8 @@ Events handled: `charge.success`, `transfer.success`, `transfer.failed`, `transf
 - Escrow balance = the sum of append-only `LedgerEntry` rows for that milestone.
 - Milestone status can only move along the allowed paths in `Milestone.TRANSITIONS`, and every move writes an `ActivityLog` row.
 - A failed transfer puts the milestone back to *Approved* and the money stays in escrow, so the payout can be retried.
+- Disputes remain pending until a transfer or refund is confirmed. Failed refunds are available for review and retry from the Disputes admin; an unconfirmed refund is kept pending to prevent duplicate refunds.
+- A reversed payout restores the escrow ledger and moves the milestone back to *Approved*. If it was a dispute release, that resolution returns to pending.
 
 ## Payout modes
 `PAYOUT_MODE=simulated` (default): funding uses real Paystack test checkout, while payouts and refunds are recorded without calling Paystack and are labelled "(sim)" in the UI.

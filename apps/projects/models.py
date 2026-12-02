@@ -77,7 +77,7 @@ class Milestone(models.Model):
         Status.APPROVED: {Status.RELEASING},
         Status.RELEASING: {Status.RELEASED, Status.APPROVED},  # back to APPROVED if transfer fails
         Status.DISPUTED: {Status.APPROVED, Status.REFUNDED, Status.FUNDED},
-        Status.RELEASED: set(),
+        Status.RELEASED: {Status.APPROVED},  # payout reversal restores funds to escrow
         Status.REFUNDED: set(),
     }
 
