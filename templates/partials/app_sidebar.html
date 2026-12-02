@@ -1,5 +1,5 @@
 {% load static %}
-<aside id="app-sidebar" class="fixed inset-y-0 left-0 z-40 flex w-72 -translate-x-full flex-col border-r border-slate-200 bg-white transition-transform duration-200 lg:static lg:translate-x-0" :class="{ 'translate-x-0': sidebarOpen, '-translate-x-full': !sidebarOpen }">
+<aside id="app-sidebar" class="fixed inset-y-0 left-0 z-40 flex w-72 min-h-0 -translate-x-full flex-col border-r border-slate-200 bg-white transition-transform duration-200 lg:static lg:h-screen lg:translate-x-0" :class="{ 'translate-x-0': sidebarOpen, '-translate-x-full': !sidebarOpen }">
   <div class="flex h-16 shrink-0 items-center gap-3 border-b border-slate-100 px-5">
     <a href="{% url 'dashboard' %}" aria-label="Who You Know workspace" class="flex items-center gap-3">
       <img src="{% static 'images/who-you-know-mark.svg' %}" alt="" aria-hidden="true" width="38" height="38" class="h-9 w-9">
@@ -7,7 +7,7 @@
     </a>
     <button type="button" class="ml-auto rounded-lg p-2 text-slate-500 hover:bg-slate-100 lg:hidden" aria-label="Close navigation" @click="sidebarOpen = false">×</button>
   </div>
-  <nav aria-label="Workspace navigation" class="flex-1 overflow-y-auto px-3 py-5">
+  <nav aria-label="Workspace navigation" class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-5">
     <p class="px-3 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Workspace</p>
     <a href="{% url 'dashboard' %}" @click="sidebarOpen = false" class="mt-2 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition
       {% if request.resolver_match.url_name == 'dashboard' %}bg-emerald-50 text-emerald-800{% else %}text-slate-600 hover:bg-slate-50 hover:text-slate-900{% endif %}"

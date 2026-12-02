@@ -10,17 +10,19 @@
   <script src="{% static 'vendor/htmx.min.js' %}"></script>
   <script defer src="{% static 'vendor/alpine.min.js' %}"></script>
 </head>
-<body class="min-h-screen bg-slate-50 text-slate-800" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
-  <div x-data="{ sidebarOpen: false }" class="app-shell min-h-screen lg:flex">
+<body class="h-screen overflow-hidden bg-slate-50 text-slate-800" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  <div x-data="{ sidebarOpen: false }" class="app-shell flex h-screen min-h-0 overflow-hidden lg:grid lg:grid-cols-[18rem_minmax(0,1fr)]">
     {% include "partials/app_sidebar.html" %}
     <div x-cloak x-show="sidebarOpen" class="fixed inset-0 z-30 bg-slate-950/40 lg:hidden">
       <button type="button" class="h-full w-full cursor-default" aria-label="Close navigation" @click="sidebarOpen = false"></button>
     </div>
-    <div class="min-w-0 flex-1">
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col lg:h-screen">
       {% include "partials/app_topbar.html" %}
-      <main class="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-        {% include "partials/messages.html" %}
-        {% block content %}{% endblock %}
+      <main id="app-scroll-region" class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div class="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          {% include "partials/messages.html" %}
+          {% block content %}{% endblock %}
+        </div>
       </main>
     </div>
   </div>

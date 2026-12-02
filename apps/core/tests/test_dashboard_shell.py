@@ -46,6 +46,16 @@ class DashboardShellTests(TestCase):
         self.assertContains(response, 'aria-label="Notifications"')
         self.assertContains(response, "profile-avatar.svg")
         self.assertContains(response, 'action="/logout/"')
+        self.assertContains(response, 'class="app-shell flex h-screen min-h-0 overflow-hidden')
+        self.assertContains(
+            response,
+            'id="app-scroll-region" class="min-h-0 flex-1 overflow-y-auto overscroll-contain"',
+        )
+        self.assertContains(response, 'class="relative z-20 shrink-0 border-b')
+        self.assertContains(
+            response,
+            'aria-label="Workspace navigation" class="min-h-0 flex-1 overflow-y-auto overscroll-contain',
+        )
         self.assertNotContains(response, 'id="footer"')
         self.assertNotContains(response, 'href="/payout-account/"')
 
