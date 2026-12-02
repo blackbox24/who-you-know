@@ -111,6 +111,84 @@ class ProjectCreateViewTests(TestCase):
         "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
     }
 )
+class ProjectListViewTests(TestCase):
+    def setUp(self):
+        self.client_user = User.objects.create_user(
+            username="list-client",
+            email="list-client@example.com",
+            password="test-password",
+            role=User.Role.CLIENT,
+        )
+        self.freelancer = User.objects.create_user(
+            username="list-freelancer",
+            email="list-freelancer@example.com",
+            password="test-password",
+            role=User.Role.FREELANCER,
+        )
+        self.project = Project.objects.create(
+            client=self.client_user,
+            freelancer=self.freelancer,
+            title="Brand refresh",
+            status=Project.Status.ACTIVE,
+        )
+        Milestone.objects.create(project=self.project, title="Logo", amount=9000)
+        other_client = User.objects.create_user(
+            username="other-list-client",
+            email="other-list-client@example.com",
+            password="test-password",
+            role=User.Role.CLIENT,
+        )
+        Project.objects.create(client=other_client, title="Private project")
+
+    def test_client_sees_only_their_projects_and_can_start_a_new_one(self):
+        self.client.force_login(self.client_user)
+
+        response = self.client.get(reverse("projects:list"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Brand refresh")
+        self.assertContains(response, "GHS 90.00")
+        self.assertContains(response, f'href="{reverse("projects:create")}"')
+        self.assertEqual(response.context["project_counts"]["total"], 1)
+        self.assertEqual(response.context["project_counts"]["active"], 1)
+        self.assertNotContains(response, "Private project")
+
+    def test_freelancer_sees_their_projects_without_client_creation_action(self):
+        self.client.force_login(self.freelancer)
+
+        response = self.client.get(reverse("projects:list"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Brand refresh")
+        self.assertNotContains(response, "New project")
+
+    def test_empty_client_list_offers_project_creation(self):
+        empty_client = User.objects.create_user(
+            username="empty-list-client",
+            email="empty-list-client@example.com",
+            password="test-password",
+            role=User.Role.CLIENT,
+        )
+        self.client.force_login(empty_client)
+
+        response = self.client.get(reverse("projects:list"))
+
+        self.assertContains(response, "No projects yet")
+        self.assertContains(response, "Create your first project")
+        self.assertContains(response, f'href="{reverse("projects:create")}"')
+
+    def test_project_list_requires_authentication(self):
+        response = self.client.get(reverse("projects:list"))
+
+        self.assertEqual(response.status_code, 302)
+
+
+@override_settings(
+    STORAGES={
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
+)
 class ProjectJoinViewTests(TestCase):
     def setUp(self):
         self.client_user = User.objects.create_user(

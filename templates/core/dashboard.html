@@ -14,7 +14,10 @@
   <div class="rounded-xl border bg-white p-5"><p class="text-sm text-slate-500">{% if user.is_client %}Paid to freelancers{% else %}Paid to you{% endif %}</p><p class="mt-1 text-2xl font-bold">GHS {{ paid_out|floatformat:2 }}</p></div>
   <div class="rounded-xl border bg-white p-5"><p class="text-sm text-slate-500">Needs your action</p><p class="mt-1 text-2xl font-bold">{{ needs_action.count }}</p></div>
 </div>
-<h2 id="projects" class="mb-3 font-semibold">Projects</h2>
+<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+  <h2 id="projects" class="font-semibold">Projects</h2>
+  <a href="{% url 'projects:list' %}" class="text-sm font-semibold text-emerald-800 hover:text-emerald-950">View all projects</a>
+</div>
 <div class="mb-8 divide-y rounded-xl border bg-white">
   {% for p in projects %}
   <a href="{{ p.get_absolute_url }}" class="flex items-center justify-between px-5 py-4 hover:bg-slate-50">

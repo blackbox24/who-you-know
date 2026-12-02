@@ -3,6 +3,8 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.models import BigIntegerField, Count, Q, Sum, Value
+from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -27,6 +29,32 @@ from .services import (
 )
 
 S = Milestone.Status
+
+
+@login_required
+def project_list(request):
+    user_projects = Project.objects.filter(Q(client=request.user) | Q(freelancer=request.user))
+    project_counts = user_projects.aggregate(
+        total=Count("pk"),
+        active=Count("pk", filter=Q(status=Project.Status.ACTIVE)),
+        completed=Count("pk", filter=Q(status=Project.Status.COMPLETED)),
+    )
+    projects = (
+        user_projects.select_related("client", "freelancer")
+        .annotate(
+            milestone_count=Count("milestones"),
+            project_total=Coalesce(
+                Sum("milestones__amount"),
+                Value(0, output_field=BigIntegerField()),
+            ),
+        )
+        .order_by("-updated_at")
+    )
+    return render(
+        request,
+        "projects/list.html",
+        {"projects": projects, "project_counts": project_counts},
+    )
 
 
 @login_required
