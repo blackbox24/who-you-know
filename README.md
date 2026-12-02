@@ -34,10 +34,13 @@ uv sync --all-groups
 npm install && npm run css        # builds static/css/app.css (Tailwind)
 cp .env.example .env              # add your Paystack test keys, then export them
 uv run python manage.py migrate
-uv run python manage.py createsuperuser  # admin resolves disputes
+uv run python manage.py seed_demo_data  # local demo users/projects; prints new account passwords
 uv run python manage.py runserver
 uv run pytest
 ```
+The seed command creates one superuser, four clients, five freelancers, and two projects with a milestone for each client. It only runs when `DEBUG=True`; use `--password` to set a shared password for newly created demo accounts.
+`uv run python manage.py reconcile_pending_funding` verifies pending checkouts older than one hour with Paystack; it never expires a transaction based on age alone.
+
 To receive webhooks locally, expose port 8000 (for example with ngrok) and set the webhook URL in Paystack to `https://<host>/payments/webhooks/paystack/`.
 
 GitHub Actions runs linting, Django checks, migrations, and the test suite against PostgreSQL.
