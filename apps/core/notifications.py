@@ -118,9 +118,9 @@ def schedule_lifecycle_notices(now=None):
 
     now = now or timezone.now()
     queued = 0
-    milestones = Milestone.objects.select_related(
-        "project__client", "project__freelancer"
-    ).filter(project__freelancer__isnull=False)
+    milestones = Milestone.objects.select_related("project__client", "project__freelancer").filter(
+        project__freelancer__isnull=False
+    )
 
     for milestone in milestones:
         project_url = _project_url(milestone)
@@ -257,16 +257,15 @@ def dispatch_due_emails(now=None, limit=100):
 
     sent = 0
     failed = 0
-    due_ids = EmailOutbox.objects.filter(
-        status=EmailOutbox.Status.PENDING, next_attempt_at__lte=now
-    ).order_by("created_at").values_list("pk", flat=True)[:limit]
+    due_ids = (
+        EmailOutbox.objects.filter(status=EmailOutbox.Status.PENDING, next_attempt_at__lte=now)
+        .order_by("created_at")
+        .values_list("pk", flat=True)[:limit]
+    )
     for email_id in due_ids:
         with transaction.atomic():
             message = EmailOutbox.objects.select_for_update().get(pk=email_id)
-            if (
-                message.status != EmailOutbox.Status.PENDING
-                or message.next_attempt_at > now
-            ):
+            if message.status != EmailOutbox.Status.PENDING or message.next_attempt_at > now:
                 continue
             message.status = EmailOutbox.Status.SENDING
             message.claimed_at = now

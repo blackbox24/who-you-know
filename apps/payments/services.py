@@ -411,10 +411,7 @@ def complete_refund(reference, data, actor=None, note=""):
 
 
 def _validate_reconciliation_result(txn, data):
-    if (
-        txn.kind == Transaction.Kind.PAYOUT
-        and str(data.get("reference", "")) != txn.reference
-    ):
+    if txn.kind == Transaction.Kind.PAYOUT and str(data.get("reference", "")) != txn.reference:
         raise ValueError("Paystack reconciliation reference does not match the transaction")
     try:
         amount = int(data.get("amount", 0))
@@ -435,16 +432,23 @@ def _validate_reconciliation_result(txn, data):
         source = data.get("transaction")
         if isinstance(source, dict):
             source = source.get("reference") or source.get("id")
-        if source is not None and funding and str(source) not in {
-            funding.reference,
-            funding.paystack_id,
-        }:
+        if (
+            source is not None
+            and funding
+            and str(source)
+            not in {
+                funding.reference,
+                funding.paystack_id,
+            }
+        ):
             raise ValueError("Paystack refund belongs to a different funding transaction")
 
 
 def _find_refund_for_transaction(txn):
     funding = (
-        txn.milestone.transactions.filter(kind=Transaction.Kind.FUNDING, status=Transaction.Status.SUCCESS)
+        txn.milestone.transactions.filter(
+            kind=Transaction.Kind.FUNDING, status=Transaction.Status.SUCCESS
+        )
         .exclude(reference__startswith="VPR_")
         .first()
     )
@@ -500,7 +504,9 @@ def reconcile_provider_transaction(transaction_id):
     elif txn.kind == Transaction.Kind.REFUND and txn.status == Transaction.Status.PENDING:
         pass
     else:
-        raise ValueError("Only pending refunds and pending/recent successful payouts can be reconciled")
+        raise ValueError(
+            "Only pending refunds and pending/recent successful payouts can be reconciled"
+        )
 
     try:
         if txn.kind == Transaction.Kind.PAYOUT:
@@ -510,7 +516,9 @@ def reconcile_provider_transaction(transaction_id):
         else:
             data = _find_refund_for_transaction(txn)
             if data is None:
-                raise ValueError("No matching Paystack refund was found; transaction remains pending")
+                raise ValueError(
+                    "No matching Paystack refund was found; transaction remains pending"
+                )
 
         _validate_reconciliation_result(txn, data)
         status = data.get("status")

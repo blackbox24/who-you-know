@@ -42,9 +42,7 @@ class Command(BaseCommand):
             created_at__gte=payout_reversal_cutoff,
             updated_at__lte=cutoff,
         )
-        due_for_recheck = Q(last_reconciled_at__isnull=True) | Q(
-            last_reconciled_at__lte=cutoff
-        )
+        due_for_recheck = Q(last_reconciled_at__isnull=True) | Q(last_reconciled_at__lte=cutoff)
         transaction_ids = (
             Transaction.objects.filter(pending | recent_successful_payouts)
             .filter(due_for_recheck)

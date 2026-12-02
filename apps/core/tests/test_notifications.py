@@ -46,9 +46,7 @@ class LifecycleNotificationTests(TestCase):
         self.assertEqual(queued, 5)
         self.assertEqual(second_run, 0)
         self.assertEqual(EmailOutbox.objects.count(), 5)
-        self.assertEqual(
-            EmailOutbox.objects.filter(kind="funded-inactivity-escalation").count(), 1
-        )
+        self.assertEqual(EmailOutbox.objects.filter(kind="funded-inactivity-escalation").count(), 1)
         self.assertEqual(self.milestone.escrow_balance, 0)
         self.assertEqual(self.milestone.status, Milestone.Status.FUNDED)
 
@@ -61,9 +59,7 @@ class LifecycleNotificationTests(TestCase):
         schedule_lifecycle_notices(now)
 
         self.assertEqual(EmailOutbox.objects.count(), 3)
-        self.assertTrue(
-            EmailOutbox.objects.filter(kind="submission-review-escalation").exists()
-        )
+        self.assertTrue(EmailOutbox.objects.filter(kind="submission-review-escalation").exists())
         self.assertEqual(self.milestone.status, Milestone.Status.SUBMITTED)
         self.assertEqual(self.milestone.escrow_balance, 0)
 
@@ -75,18 +71,14 @@ class LifecycleNotificationTests(TestCase):
             raised_by=self.client_user,
             reason="Work is incomplete",
         )
-        Dispute.objects.filter(pk=dispute.pk).update(
-            created_at=timezone.now() - timedelta(days=8)
-        )
+        Dispute.objects.filter(pk=dispute.pk).update(created_at=timezone.now() - timedelta(days=8))
 
         schedule_lifecycle_notices()
 
         dispute.refresh_from_db()
         self.assertEqual(dispute.status, Dispute.Status.OPEN)
         self.assertEqual(EmailOutbox.objects.count(), 4)
-        self.assertTrue(
-            EmailOutbox.objects.filter(kind="dispute-response-escalation-1").exists()
-        )
+        self.assertTrue(EmailOutbox.objects.filter(kind="dispute-response-escalation-1").exists())
         self.assertEqual(self.milestone.status, Milestone.Status.DISPUTED)
 
     def test_email_delivery_marks_success_and_retries_failure(self):
@@ -112,7 +104,9 @@ class LifecycleNotificationTests(TestCase):
             subject="Notice",
             body="Body",
         )
-        with override_settings(EMAIL_BACKEND="apps.core.tests.test_notifications.FailingEmailBackend"):
+        with override_settings(
+            EMAIL_BACKEND="apps.core.tests.test_notifications.FailingEmailBackend"
+        ):
             sent, failed = dispatch_due_emails()
 
         retry.refresh_from_db()

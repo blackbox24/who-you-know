@@ -5,20 +5,21 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('payments', '0005_transaction_one_pending_refund_per_milestone'),
+        ("payments", "0005_transaction_one_pending_refund_per_milestone"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='webhookevent',
-            name='attempts',
+            model_name="webhookevent",
+            name="attempts",
             field=models.PositiveSmallIntegerField(default=0),
         ),
         migrations.AddField(
-            model_name='webhookevent',
-            name='next_attempt_at',
-            field=models.DateTimeField(blank=True, db_index=True, default=django.utils.timezone.now, null=True),
+            model_name="webhookevent",
+            name="next_attempt_at",
+            field=models.DateTimeField(
+                blank=True, db_index=True, default=django.utils.timezone.now, null=True
+            ),
         ),
     ]

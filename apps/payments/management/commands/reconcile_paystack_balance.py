@@ -29,9 +29,11 @@ class Command(BaseCommand):
             provider_balance = int(matching_balances[0]["balance"]) if matching_balances else 0
         except (KeyError, TypeError, ValueError) as exc:
             raise CommandError("Paystack returned an invalid balance.") from exc
-        escrow_balances = Milestone.objects.filter(
-            project__currency=settings.VAULTPAY_CURRENCY
-        ).annotate(balance=Sum("ledger_entries__amount")).values_list("balance", flat=True)
+        escrow_balances = (
+            Milestone.objects.filter(project__currency=settings.VAULTPAY_CURRENCY)
+            .annotate(balance=Sum("ledger_entries__amount"))
+            .values_list("balance", flat=True)
+        )
         per_milestone = [balance or 0 for balance in escrow_balances]
         negative_balances = sum(balance < 0 for balance in per_milestone)
         liabilities = sum(max(balance, 0) for balance in per_milestone)
@@ -65,4 +67,6 @@ class Command(BaseCommand):
                     },
                 )
                 dispatch_due_emails()
-            raise CommandError("Paystack balance does not cover escrow liabilities; review required.")
+            raise CommandError(
+                "Paystack balance does not cover escrow liabilities; review required."
+            )

@@ -21,9 +21,7 @@ def parse_client_fee_schedule(value):
                 "CLIENT_FEE_SCHEDULE must contain one entry per supported currency."
             )
         try:
-            rate_bps, fixed_minor, cap_minor = map(
-                int, (rate_text, fixed_text, cap_text)
-            )
+            rate_bps, fixed_minor, cap_minor = map(int, (rate_text, fixed_text, cap_text))
         except ValueError as exc:
             raise ImproperlyConfigured("CLIENT_FEE_SCHEDULE values must be integers.") from exc
         if not 0 <= rate_bps < 10_000 or fixed_minor < 0 or cap_minor < 0:

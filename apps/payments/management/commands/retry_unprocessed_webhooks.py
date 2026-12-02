@@ -9,10 +9,14 @@ class Command(BaseCommand):
     help = "Retry due, unprocessed Paystack webhook events."
 
     def handle(self, *args, **options):
-        event_ids = WebhookEvent.objects.filter(
-            processed_at__isnull=True,
-            next_attempt_at__lte=timezone.now(),
-        ).order_by("received_at").values_list("pk", flat=True)
+        event_ids = (
+            WebhookEvent.objects.filter(
+                processed_at__isnull=True,
+                next_attempt_at__lte=timezone.now(),
+            )
+            .order_by("received_at")
+            .values_list("pk", flat=True)
+        )
         processed = 0
         failed = 0
         for event_id in event_ids.iterator():

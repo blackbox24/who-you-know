@@ -64,9 +64,7 @@ def project_detail(request, pk):
         )
     )
     for milestone in milestones:
-        milestone.client_fee_quote = calculate_client_surcharge(
-            milestone.amount, project.currency
-        )
+        milestone.client_fee_quote = calculate_client_surcharge(milestone.amount, project.currency)
     return render(
         request,
         "projects/detail.html",

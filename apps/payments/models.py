@@ -129,7 +129,9 @@ class WebhookEvent(models.Model):
     processed_at = models.DateTimeField(null=True, blank=True)
     error = models.TextField(blank=True)
     attempts = models.PositiveSmallIntegerField(default=0)
-    next_attempt_at = models.DateTimeField(default=timezone.now, null=True, blank=True, db_index=True)
+    next_attempt_at = models.DateTimeField(
+        default=timezone.now, null=True, blank=True, db_index=True
+    )
     received_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

@@ -4,20 +4,19 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('payments', '0006_webhookevent_attempts_webhookevent_next_attempt_at'),
+        ("payments", "0006_webhookevent_attempts_webhookevent_next_attempt_at"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='transaction',
-            name='last_reconciled_at',
+            model_name="transaction",
+            name="last_reconciled_at",
             field=models.DateTimeField(blank=True, null=True),
         ),
         migrations.AddField(
-            model_name='transaction',
-            name='reconciliation_error',
+            model_name="transaction",
+            name="reconciliation_error",
             field=models.TextField(blank=True),
         ),
     ]

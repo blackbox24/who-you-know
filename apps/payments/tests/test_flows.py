@@ -245,7 +245,9 @@ class EscrowFlowTests(TestCase):
 
     def test_admin_cannot_resolve_dispute_before_response_window_or_reply(self):
         dispute = self._fund_and_dispute(responded=False)
-        staff = User.objects.create_user("early-staff", "early@example.com", "pw12345!x", is_staff=True)
+        staff = User.objects.create_user(
+            "early-staff", "early@example.com", "pw12345!x", is_staff=True
+        )
         self.client.force_login(staff)
 
         response = self.client.post(

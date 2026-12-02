@@ -5,27 +5,24 @@ from django.db import migrations, models
 
 def populate_principal_amount(apps, schema_editor):
     Transaction = apps.get_model("payments", "Transaction")
-    Transaction.objects.filter(principal_amount=0).update(
-        principal_amount=models.F("amount")
-    )
+    Transaction.objects.filter(principal_amount=0).update(principal_amount=models.F("amount"))
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('payments', '0007_transaction_last_reconciled_at_and_more'),
+        ("payments", "0007_transaction_last_reconciled_at_and_more"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='transaction',
-            name='client_fee_amount',
-            field=models.PositiveBigIntegerField(default=0, help_text='Client-paid surcharge'),
+            model_name="transaction",
+            name="client_fee_amount",
+            field=models.PositiveBigIntegerField(default=0, help_text="Client-paid surcharge"),
         ),
         migrations.AddField(
-            model_name='transaction',
-            name='principal_amount',
-            field=models.PositiveBigIntegerField(default=0, help_text='Escrow principal'),
+            model_name="transaction",
+            name="principal_amount",
+            field=models.PositiveBigIntegerField(default=0, help_text="Escrow principal"),
         ),
         migrations.RunPython(populate_principal_amount, migrations.RunPython.noop),
     ]
