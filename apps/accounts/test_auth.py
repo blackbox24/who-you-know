@@ -87,6 +87,16 @@ class AllauthAuthenticationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'id="app-sidebar"')
         self.assertNotContains(response, 'id="footer"')
+        self.assertContains(response, "Your email addresses")
+        self.assertContains(response, 'name="action_primary"')
+        self.assertContains(response, 'name="action_send"')
+        self.assertContains(response, 'name="action_remove"')
+        self.assertContains(response, 'id="add-email-form"')
+        self.assertContains(response, 'name="action_add"')
+        self.assertContains(
+            response,
+            'data-allauth-onload="allauth.account.forms.manageEmailForm"',
+        )
 
     def test_signup_requires_email_verification_and_preserves_role(self):
         response = self.client.post(

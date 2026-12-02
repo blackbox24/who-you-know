@@ -1,0 +1,106 @@
+{% extends "account/base_manage_email.html" %}
+{% load static i18n %}
+
+{% block head_title %}{% translate "Email Addresses" %}{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-3xl space-y-6">
+  <header>
+    <p class="text-sm font-bold text-emerald-700">{% translate "Account settings" %}</p>
+    <h1 class="mt-1 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">{% translate "Email Addresses" %}</h1>
+    <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-600">{% translate "Manage the email addresses connected to your account. Keep a verified address available for important account updates." %}</p>
+  </header>
+
+  {% url 'account_email' as email_url %}
+  {% if emailaddresses %}
+    <form method="post" action="{{ email_url }}" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      {% csrf_token %}
+      <div class="flex flex-col gap-2 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">{% translate "Your email addresses" %}</h2>
+          <p class="mt-1 text-sm text-slate-500">{% translate "Select an address to manage it." %}</p>
+        </div>
+        <span class="w-fit rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
+          {{ emailaddresses|length }} {% if emailaddresses|length == 1 %}{% translate "address" %}{% else %}{% translate "addresses" %}{% endif %}
+        </span>
+      </div>
+
+      <fieldset class="space-y-3 p-4 sm:p-6">
+        <legend class="sr-only">{% translate "Select an email address" %}</legend>
+        {% for radio in emailaddress_radios %}
+          {% with emailaddress=radio.emailaddress %}
+            <label for="{{ radio.id }}" class="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-4 transition hover:border-emerald-300 hover:bg-emerald-50/40 has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50/60">
+              <input type="radio" name="email" value="{{ emailaddress.email }}" id="{{ radio.id }}" {% if radio.checked %}checked{% endif %} class="mt-1 h-4 w-4 shrink-0 accent-emerald-700 focus:ring-emerald-600">
+              <span class="min-w-0 flex-1">
+                <span class="block break-all text-sm font-semibold text-slate-900 sm:break-normal">{{ emailaddress.email }}</span>
+                <span class="mt-2 flex flex-wrap items-center gap-2">
+                  {% if emailaddress.verified %}
+                    <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
+                      <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" class="h-3.5 w-3.5"><path fill-rule="evenodd" d="M16.704 5.29a1 1 0 0 1 .006 1.414l-7.2 7.26a1 1 0 0 1-1.42.003L3.3 9.18a1 1 0 1 1 1.4-1.43l4.08 3.99 6.51-6.45a1 1 0 0 1 1.414.006Z" clip-rule="evenodd"/></svg>
+                      {% translate "Verified" %}
+                    </span>
+                  {% else %}
+                    <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">{% translate "Unverified" %}</span>
+                  {% endif %}
+                  {% if emailaddress.primary %}
+                    <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">{% translate "Primary" %}</span>
+                  {% endif %}
+                </span>
+              </span>
+            </label>
+          {% endwith %}
+        {% endfor %}
+      </fieldset>
+
+      <div class="grid gap-2 border-t border-slate-100 bg-slate-50/70 p-4 sm:flex sm:flex-wrap sm:justify-end sm:px-6">
+        <button type="submit" name="action_primary" class="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-800 focus:outline-none focus:ring-4 focus:ring-emerald-200 sm:w-auto">
+          {% translate "Make Primary" %}
+        </button>
+        <button type="submit" name="action_send" class="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 focus:outline-none focus:ring-4 focus:ring-emerald-100 sm:w-auto">
+          {% translate "Re-send Verification" %}
+        </button>
+        <button type="submit" name="action_remove" class="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-red-200 bg-white px-4 py-2.5 text-sm font-bold text-red-700 transition hover:border-red-300 hover:bg-red-50 focus:outline-none focus:ring-4 focus:ring-red-100 sm:w-auto">
+          {% translate "Remove" %}
+        </button>
+      </div>
+    </form>
+  {% else %}
+    <div class="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm leading-6 text-amber-900">
+      <p class="font-bold">{% translate "No email address is connected yet." %}</p>
+      <p class="mt-1">{% translate "Add and verify an email address so you can receive account updates and reset your password." %}</p>
+    </div>
+  {% endif %}
+
+  {% if can_add_email %}
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+      <div class="mb-5 flex items-start gap-3">
+        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5">
+            <rect x="3" y="5" width="18" height="14" rx="2"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="m4 7 8 6 8-6"/>
+          </svg>
+        </span>
+        <div>
+          <h2 class="text-base font-bold text-slate-900">{% translate "Add another email address" %}</h2>
+          <p class="mt-1 text-sm leading-5 text-slate-500">{% translate "We’ll send a verification link before this address can be used as your primary email." %}</p>
+        </div>
+      </div>
+      <form method="post" action="{{ email_url }}" id="add-email-form">
+        {% csrf_token %}
+        {% include "partials/form_fields.html" %}
+        <button type="submit" name="action_add" class="mt-1 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-800 focus:outline-none focus:ring-4 focus:ring-emerald-200 sm:w-auto">
+          {% translate "Add Email" %}
+        </button>
+      </form>
+    </section>
+  {% endif %}
+</div>
+{% endblock content %}
+
+{% block extra_body %}
+  <script src="{% static 'account/js/account.js' %}"></script>
+  <script src="{% static 'account/js/onload.js' %}"></script>
+  <script data-allauth-onload="allauth.account.forms.manageEmailForm" type="application/json">{
+    "i18n": {"confirmDelete": "{% translate 'Do you really want to remove the selected email address?' %}"}
+  }</script>
+{% endblock extra_body %}
