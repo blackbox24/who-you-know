@@ -176,7 +176,7 @@ class DashboardShellTests(TestCase):
         self.assertContains(response, "own-transaction")
         self.assertNotContains(response, "other-transaction")
         self.assertContains(response, 'id="transaction-history-table"')
-        self.assertContains(response, 'data-datatable')
+        self.assertContains(response, "data-datatable")
         self.assertContains(response, "vendor/dataTables.min.js")
 
     def test_dashboard_transactions_link_to_full_history(self):

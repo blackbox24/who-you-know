@@ -94,9 +94,8 @@ def project_detail(request, pk):
     )
     for milestone in milestones:
         milestone.client_fee_quote = calculate_client_surcharge(milestone.amount, project.currency)
-    close_allowed = (
-        request.user in (project.client, project.freelancer)
-        and can_close_project(project, milestones)
+    close_allowed = request.user in (project.client, project.freelancer) and can_close_project(
+        project, milestones
     )
     return render(
         request,

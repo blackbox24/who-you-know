@@ -63,5 +63,7 @@ class PayoutAccountForm(StyledMixin, forms.ModelForm):
         self.fields["bank_code"].widget.attrs["autocapitalize"] = "characters"
         self.fields["account_number"].widget.attrs["placeholder"] = "Enter phone or account number"
         self.fields["account_number"].widget.attrs["inputmode"] = "numeric"
-        self.fields["account_name"].widget.attrs["placeholder"] = "Name registered with your provider"
+        self.fields["account_name"].widget.attrs["placeholder"] = (
+            "Name registered with your provider"
+        )
         self.fields["account_name"].widget.attrs["autocomplete"] = "name"

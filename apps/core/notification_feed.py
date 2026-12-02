@@ -41,8 +41,7 @@ def build_app_notifications(user):
     notices = [
         {
             "key": (
-                f"milestone:{milestone.pk}:{milestone.status}:"
-                f"{milestone.updated_at.isoformat()}"
+                f"milestone:{milestone.pk}:{milestone.status}:{milestone.updated_at.isoformat()}"
             ),
             "title": milestone_title,
             "description": f"{milestone.project.title} · {milestone.title}",
@@ -53,10 +52,7 @@ def build_app_notifications(user):
     ]
     notices.extend(
         {
-            "key": (
-                f"dispute:{dispute.pk}:{dispute.status}:"
-                f"{dispute.created_at.isoformat()}"
-            ),
+            "key": (f"dispute:{dispute.pk}:{dispute.status}:{dispute.created_at.isoformat()}"),
             "title": "Respond to a dispute",
             "description": f"{dispute.milestone.project.title} · {dispute.milestone.title}",
             "url": dispute.milestone.project.get_absolute_url(),
