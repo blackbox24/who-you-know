@@ -40,7 +40,7 @@ class MilestoneForm(StyledMixin, forms.ModelForm):
 
 
 MilestoneFormSet = inlineformset_factory(
-    Project, Milestone, form=MilestoneForm, extra=1, min_num=1, validate_min=True, can_delete=False
+    Project, Milestone, form=MilestoneForm, extra=0, min_num=1, validate_min=True, can_delete=False
 )
 
 

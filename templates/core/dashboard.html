@@ -5,7 +5,6 @@
 <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
   <div><h1 class="text-2xl font-bold">Hi {{ user.first_name|default:user.username }}</h1>
   <p class="text-sm text-slate-500">{{ user.get_role_display }} account</p></div>
-  {% if user.is_client %}<a href="{% url 'projects:create' %}" class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">+ New project</a>{% endif %}
 </div>
 {% if user.is_freelancer and not user.default_payout_account %}
 <div class="mb-6 rounded-lg bg-amber-50 p-4 text-sm text-amber-800">Add a payout account so approved milestones can be paid. <a class="font-semibold underline" href="{% url 'payout_account' %}">Add one now</a></div>

@@ -59,6 +59,32 @@ class ProjectDetailTests(TestCase):
         "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
     }
 )
+class ProjectCreateViewTests(TestCase):
+    def setUp(self):
+        self.client_user = User.objects.create_user(
+            username="client",
+            email="client@example.com",
+            password="test-password",
+            role=User.Role.CLIENT,
+        )
+        self.client.force_login(self.client_user)
+
+    def test_create_page_starts_with_one_milestone_and_allows_adding_more(self):
+        response = self.client.get(reverse("projects:create"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["formset"].total_form_count(), 1)
+        self.assertContains(response, "Create a project")
+        self.assertContains(response, "Add another milestone")
+        self.assertContains(response, "Create project")
+
+
+@override_settings(
+    STORAGES={
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
+)
 class ProjectJoinViewTests(TestCase):
     def setUp(self):
         self.client_user = User.objects.create_user(
