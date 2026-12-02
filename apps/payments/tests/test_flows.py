@@ -2,12 +2,16 @@ import hashlib
 import hmac
 import json
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+from io import StringIO
 from threading import Barrier
 from unittest import mock
 
+from django.core.management import CommandError, call_command
 from django.db import IntegrityError, close_old_connections, connection, transaction
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.accounts.models import PayoutAccount, User
 from apps.payments import services
@@ -111,12 +115,17 @@ class EscrowFlowTests(TestCase):
         self.assertEqual(WebhookEvent.objects.count(), 1)
 
     def test_only_one_pending_funding_attempt_per_milestone(self):
-        self._fund()
+        txn = self._fund()
         with (
+            mock.patch(
+                "apps.payments.paystack.verify_transaction",
+                return_value={"status": "ongoing", "reference": txn.reference},
+            ) as verify,
             mock.patch("apps.payments.paystack.initialize_transaction") as initialize,
-            self.assertRaisesMessage(ValueError, "funding attempt is already in progress"),
+            self.assertRaisesMessage(ValueError, "still being processed"),
         ):
             services.start_funding(self.m, self.client_user)
+        verify.assert_called_once_with(txn.reference)
         initialize.assert_not_called()
         self.assertEqual(Transaction.objects.filter(kind=Transaction.Kind.FUNDING).count(), 1)
 
@@ -127,6 +136,110 @@ class EscrowFlowTests(TestCase):
                 reference="duplicate-pending-funding",
                 amount=self.m.amount,
             )
+
+    def test_abandoned_checkout_is_reconciled_before_retry(self):
+        previous = self._fund()
+        with (
+            mock.patch(
+                "apps.payments.paystack.verify_transaction",
+                return_value={"status": "abandoned", "reference": previous.reference},
+            ),
+            mock.patch(
+                "apps.payments.paystack.initialize_transaction",
+                return_value={
+                    "authorization_url": "https://checkout.paystack.com/retry",
+                    "access_code": "retry-code",
+                },
+            ),
+        ):
+            url = services.start_funding(self.m, self.client_user)
+
+        previous.refresh_from_db()
+        self.assertEqual(previous.status, Transaction.Status.ABANDONED)
+        self.assertEqual(url, "https://checkout.paystack.com/retry")
+        self.assertEqual(
+            Transaction.objects.filter(
+                milestone=self.m, kind=Transaction.Kind.FUNDING, status=Transaction.Status.PENDING
+            ).count(),
+            1,
+        )
+
+    def test_retrying_funded_checkout_confirms_payment_without_new_checkout(self):
+        txn = self._fund()
+        with (
+            mock.patch(
+                "apps.payments.paystack.verify_transaction",
+                return_value={
+                    "status": "success",
+                    "reference": txn.reference,
+                    "amount": txn.amount,
+                    "currency": txn.currency,
+                },
+            ),
+            mock.patch("apps.payments.paystack.initialize_transaction") as initialize,
+        ):
+            url = services.start_funding(self.m, self.client_user)
+
+        self.assertIsNone(url)
+        initialize.assert_not_called()
+        txn.refresh_from_db()
+        self.m.refresh_from_db()
+        self.assertEqual(txn.status, Transaction.Status.SUCCESS)
+        self.assertEqual(self.m.status, S.FUNDED)
+        self.assertEqual(self.m.escrow_balance, self.m.amount)
+
+    def test_stale_pending_funding_reconciliation_keeps_unresolved_payment_pending(self):
+        txn = self._fund()
+        Transaction.objects.filter(pk=txn.pk).update(created_at=timezone.now() - timedelta(hours=2))
+        output = StringIO()
+        with mock.patch(
+            "apps.payments.paystack.verify_transaction",
+            return_value={"status": "ongoing", "reference": txn.reference},
+        ) as verify:
+            call_command("reconcile_pending_funding", stdout=output)
+
+        txn.refresh_from_db()
+        self.assertEqual(txn.status, Transaction.Status.PENDING)
+        verify.assert_called_once_with(txn.reference)
+        self.assertIn("still_pending=1", output.getvalue())
+
+    def test_stale_pending_funding_reconciliation_keeps_provider_errors_pending(self):
+        txn = self._fund()
+        Transaction.objects.filter(pk=txn.pk).update(created_at=timezone.now() - timedelta(hours=2))
+        output = StringIO()
+        error_output = StringIO()
+        with (
+            mock.patch(
+                "apps.payments.paystack.verify_transaction",
+                side_effect=services.paystack.PaystackError("Paystack unavailable"),
+            ),
+            self.assertRaisesMessage(
+                CommandError, "Could not verify 1 pending funding transaction"
+            ),
+        ):
+            call_command(
+                "reconcile_pending_funding",
+                stdout=output,
+                stderr=error_output,
+            )
+
+        txn.refresh_from_db()
+        self.assertEqual(txn.status, Transaction.Status.PENDING)
+        self.assertIn("errors=1", output.getvalue())
+        self.assertIn("verification failed", error_output.getvalue())
+
+    def test_charge_failed_webhook_releases_funding_retry(self):
+        txn = self._fund()
+        response = self._webhook(
+            {
+                "event": "charge.failed",
+                "data": {"reference": txn.reference, "status": "failed"},
+            }
+        )
+        txn.refresh_from_db()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(txn.status, Transaction.Status.FAILED)
+        self.assertEqual(self.m.status, S.PENDING_FUNDING)
 
     def test_failed_checkout_initialization_allows_funding_retry(self):
         with (
@@ -208,9 +321,26 @@ class EscrowFlowTests(TestCase):
         services.confirm_funding(
             txn.reference, {"status": "success", "amount": 100, "currency": "GHS"}
         )
+        txn.refresh_from_db()
         self.m.refresh_from_db()
+        self.assertEqual(txn.status, Transaction.Status.PENDING)
         self.assertEqual(self.m.status, S.PENDING_FUNDING)
         self.assertEqual(LedgerEntry.objects.count(), 0)
+        with (
+            mock.patch(
+                "apps.payments.paystack.verify_transaction",
+                return_value={
+                    "status": "success",
+                    "reference": txn.reference,
+                    "amount": 100,
+                    "currency": "GHS",
+                },
+            ),
+            mock.patch("apps.payments.paystack.initialize_transaction") as initialize,
+            self.assertRaisesMessage(ValueError, "still being processed"),
+        ):
+            services.start_funding(self.m, self.client_user)
+        initialize.assert_not_called()
 
     def test_cannot_skip_states(self):
         with self.assertRaises(InvalidTransitionError):

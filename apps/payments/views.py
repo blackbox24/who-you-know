@@ -18,6 +18,9 @@ def fund_milestone(request, pk):
     except (ValueError, paystack.PaystackError) as exc:
         messages.error(request, f"Could not start payment: {exc}")
         return redirect(m.project)
+    if url is None:
+        messages.success(request, "This milestone has already been funded.")
+        return redirect(m.project)
     return redirect(url)
 
 
@@ -35,6 +38,12 @@ def payment_callback(request):
         return redirect(txn.milestone.project)
     if txn.status == Transaction.Status.SUCCESS:
         messages.success(request, "Milestone funded. The money is now held in escrow.")
+    elif txn.status == Transaction.Status.PENDING:
+        messages.warning(
+            request,
+            "Paystack is still confirming your payment. We will not start another checkout "
+            "until its status is confirmed.",
+        )
     else:
         messages.error(request, "Payment was not completed.")
     return redirect(txn.milestone.project)

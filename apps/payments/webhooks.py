@@ -31,6 +31,9 @@ def handle_event(event, data):
     if event == "charge.success":
         if ref.startswith("VPF_"):
             services.confirm_funding(ref, data)
+    elif event == "charge.failed":
+        if ref.startswith("VPF_"):
+            services.confirm_funding(ref, {**data, "status": "failed"})
     elif event == "transfer.success":
         services.complete_payout(ref, data)
     elif event == "transfer.failed":

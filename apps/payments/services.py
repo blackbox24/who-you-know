@@ -28,26 +28,47 @@ S = Milestone.Status
 # --- Funding ---------------------------------------------------------------
 def start_funding(milestone, client):
     """Create a pending funding Transaction and return Paystack's checkout URL."""
-    try:
-        with db_tx.atomic():
-            locked_milestone = Milestone.objects.select_for_update().get(pk=milestone.pk)
-            if locked_milestone.status != S.PENDING_FUNDING:
-                raise ValueError("Milestone is not awaiting funding")
-            if locked_milestone.transactions.filter(
-                kind=Transaction.Kind.FUNDING,
-                status=Transaction.Status.PENDING,
-            ).exists():
-                raise ValueError("A funding attempt is already in progress")
-            txn = Transaction.objects.create(
-                milestone=locked_milestone,
-                initiated_by=client,
-                kind=Transaction.Kind.FUNDING,
-                reference=new_reference("VPF"),
-                amount=locked_milestone.amount,
-                currency=locked_milestone.project.currency,
-            )
-    except IntegrityError as exc:
-        raise ValueError("A funding attempt is already in progress") from exc
+    for _ in range(3):
+        try:
+            with db_tx.atomic():
+                locked_milestone = Milestone.objects.select_for_update().get(pk=milestone.pk)
+                if locked_milestone.status == S.FUNDED:
+                    return None
+                if locked_milestone.status != S.PENDING_FUNDING:
+                    raise ValueError("Milestone is not awaiting funding")
+                pending_txn = (
+                    locked_milestone.transactions.select_for_update()
+                    .filter(kind=Transaction.Kind.FUNDING, status=Transaction.Status.PENDING)
+                    .order_by("-created_at")
+                    .first()
+                )
+                if pending_txn is None:
+                    txn = Transaction.objects.create(
+                        milestone=locked_milestone,
+                        initiated_by=client,
+                        kind=Transaction.Kind.FUNDING,
+                        reference=new_reference("VPF"),
+                        amount=locked_milestone.amount,
+                        currency=locked_milestone.project.currency,
+                    )
+                    pending_reference = None
+                else:
+                    pending_reference = pending_txn.reference
+        except IntegrityError as exc:
+            raise ValueError("A funding attempt is already in progress") from exc
+
+        if pending_reference is None:
+            break
+        existing_txn = confirm_funding(pending_reference)
+        if existing_txn.status == Transaction.Status.SUCCESS:
+            return None
+        if existing_txn.status not in (
+            Transaction.Status.FAILED,
+            Transaction.Status.ABANDONED,
+        ):
+            raise ValueError("The previous payment is still being processed. Try again shortly.")
+    else:
+        raise ValueError("Could not safely start a new payment. Please try again.")
 
     try:
         data = paystack.initialize_transaction(
@@ -86,13 +107,24 @@ def confirm_funding(reference, data=None):
         )
         if txn.status == Transaction.Status.SUCCESS:
             return txn  # already processed
-        if data.get("status") != "success":
+        paystack_status = data.get("status")
+        if paystack_status in {"failed", "abandoned"}:
+            txn.status = (
+                Transaction.Status.ABANDONED
+                if paystack_status == "abandoned"
+                else Transaction.Status.FAILED
+            )
+            txn.gateway_response = data
+            txn.save(update_fields=["status", "gateway_response", "updated_at"])
+            return txn
+        if paystack_status != "success":
+            txn.gateway_response = data
+            txn.save(update_fields=["gateway_response", "updated_at"])
             return txn
         # Never trust the amount from the client; check what Paystack actually charged.
         if int(data.get("amount", 0)) != txn.amount or data.get("currency") != txn.currency:
-            txn.status = Transaction.Status.FAILED
             txn.gateway_response = data
-            txn.save()
+            txn.save(update_fields=["gateway_response", "updated_at"])
             log.error("Amount/currency mismatch on %s", reference)
             return txn
         txn.status = Transaction.Status.SUCCESS

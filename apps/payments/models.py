@@ -21,6 +21,7 @@ class Transaction(models.Model):
         PENDING = "pending", "Pending"
         SUCCESS = "success", "Success"
         FAILED = "failed", "Failed"
+        ABANDONED = "abandoned", "Abandoned"
         REVERSED = "reversed", "Reversed"
 
     milestone = models.ForeignKey(

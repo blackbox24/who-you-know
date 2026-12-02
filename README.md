@@ -44,3 +44,4 @@ GitHub Actions runs linting, Django checks, migrations, and the test suite again
 
 ## Deploy (Render / Railway)
 Set `DATABASE_URL`, `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=False`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, `SITE_URL`, and the Paystack keys. The build command is `pip install -r requirements.txt && python manage.py collectstatic --noinput` and the start command is in the `Procfile`. Commit `static/css/app.css` so the host doesn't need Node.
+Schedule `python manage.py reconcile_pending_funding` hourly in the deployment platform to recover abandoned checkouts; Paystack verification errors leave transactions pending for the next run.
