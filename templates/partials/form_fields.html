@@ -1,8 +1,26 @@
 {% if form.non_field_errors %}<div role="alert" class="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{{ form.non_field_errors }}</div>{% endif %}
 {% for field in form %}{% if field.is_hidden %}{{ field }}{% else %}
-<div class="mb-4">
+<div class="mb-4" data-field="{{ field.name }}">
   {% if field.field.widget.input_type == "checkbox" %}
     <label for="{{ field.id_for_label }}" class="inline-flex min-h-11 items-center gap-2 text-sm font-medium">{{ field }}<span>{{ field.label }}</span></label>
+  {% elif field.field.widget.input_type == "radio" %}
+    <fieldset class="signup-role-field">
+      <legend class="text-sm font-semibold text-slate-900">Choose an account type</legend>
+      <p class="mt-1 text-xs leading-5 text-slate-500">You can only have one role on an account.</p>
+      <div class="signup-role-options">
+        {% for choice in field %}
+          <label for="{{ choice.id_for_label }}" class="signup-role-option">
+            {{ choice.tag }}
+            <span class="signup-role-option__copy">
+              <span class="block text-sm font-semibold text-slate-900">{{ choice.choice_label }}</span>
+              <span class="mt-1 block text-xs leading-5 text-slate-600">
+                {% if choice.data.value == "client" %}Hire a freelancer and manage milestone payments.{% else %}Deliver project work and receive milestone payouts.{% endif %}
+              </span>
+            </span>
+          </label>
+        {% endfor %}
+      </div>
+    </fieldset>
   {% else %}
     {% if field.id_for_label %}<label for="{{ field.id_for_label }}" class="mb-1 block text-sm font-medium">{{ field.label }}</label>{% else %}<span class="mb-1 block text-sm font-medium">{{ field.label }}</span>{% endif %}
   {% endif %}
@@ -21,8 +39,8 @@
       </button>
     </div>
   {% else %}
-    {% if field.field.widget.input_type != "checkbox" %}{{ field }}{% endif %}
+    {% if field.field.widget.input_type != "checkbox" and field.field.widget.input_type != "radio" %}{{ field }}{% endif %}
   {% endif %}
-  {% if field.help_text %}<div class="mt-1 text-xs text-slate-500">{{ field.help_text|safe }}</div>{% endif %}
+  {% if field.help_text %}<div class="field-help-text mt-1 text-xs text-slate-500">{{ field.help_text|safe }}</div>{% endif %}
   {% for e in field.errors %}<p role="alert" class="mt-1 text-xs text-red-600">{{ e }}</p>{% endfor %}
 </div>{% endif %}{% endfor %}

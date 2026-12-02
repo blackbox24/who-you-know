@@ -2,7 +2,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.accounts.models import User
+from apps.accounts.models import PayoutAccount, User
 from apps.payments.models import Transaction
 from apps.projects.models import Milestone, Project
 
@@ -55,10 +55,30 @@ class DashboardShellTests(TestCase):
         response = self.client.get(reverse("payout_account"))
         html = response.content.decode()
 
-        self.assertContains(response, "Where should we pay you?")
+        self.assertContains(response, "Payout account")
+        self.assertContains(response, "No payout account added yet")
+        self.assertContains(response, "Save as default payout account")
         self.assertContains(response, 'aria-current="page"')
         self.assertLess(html.index(">Account</p>"), html.index('href="/payout-account/"'))
         self.assertNotContains(response, 'id="footer"')
+
+    def test_payout_page_masks_the_active_account_number(self):
+        PayoutAccount.objects.create(
+            user=self.freelancer,
+            kind=PayoutAccount.Kind.MOBILE_MONEY,
+            bank_code="VOD",
+            bank_name="Telecel Cash",
+            account_number="0241234567",
+            account_name="Ama Kwarteng",
+        )
+        self.client.force_login(self.freelancer)
+
+        response = self.client.get(reverse("payout_account"))
+
+        self.assertContains(response, "Ama Kwarteng")
+        self.assertContains(response, "Telecel Cash")
+        self.assertContains(response, "•••• 4567")
+        self.assertNotContains(response, "0241234567")
 
     def test_action_notification_links_to_project(self):
         self.milestone.status = Milestone.Status.SUBMITTED

@@ -77,7 +77,20 @@ class AllauthAuthenticationTests(TestCase):
 
         self.assertContains(response, 'autocomplete="new-password"')
         self.assertEqual(response.content.count(b'x-ref="password"'), 2)
-        self.assertContains(response, "Freelancer")
+        self.assertContains(response, "Choose an account type")
+        self.assertContains(response, "Hire a freelancer and manage milestone payments.")
+        self.assertContains(response, "Deliver project work and receive milestone payouts.")
+        self.assertEqual(response.content.count(b'type="radio"'), 2)
+        self.assertEqual(
+            response.content.count(b"Hire a freelancer and manage milestone payments."),
+            1,
+        )
+        self.assertEqual(
+            response.content.count(b"Deliver project work and receive milestone payouts."),
+            1,
+        )
+        self.assertContains(response, "Confirm password")
+        self.assertContains(response, "Verify your email.")
 
     def test_authenticated_account_pages_use_footerless_app_shell(self):
         self.client.force_login(self.user)

@@ -1,11 +1,65 @@
 {% extends "app_base.html" %}
 {% block title %}Payout account{% endblock %}
 {% block content %}
-<div class="mx-auto max-w-md rounded-xl border bg-white p-6">
-  <h1 class="mb-1 text-xl font-bold">Where should we pay you?</h1>
-  <p class="mb-4 text-sm text-slate-500">Approved milestones are sent here with a Paystack Transfer.</p>
-  {% if current %}<div class="mb-4 rounded-lg bg-emerald-50 p-3 text-sm">Current: <strong>{{ current }}</strong></div>{% endif %}
-  <form method="post">{% csrf_token %}{% include "partials/form_fields.html" %}
-    <button class="w-full rounded-lg bg-emerald-700 py-2.5 font-semibold text-white">Save payout account</button></form>
+<div class="mx-auto max-w-4xl">
+  <header class="mb-6 sm:mb-8">
+    <p class="mb-2 text-sm font-semibold uppercase tracking-wide text-emerald-700">Payments</p>
+    <h1 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Payout account</h1>
+    <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">
+      Choose where approved milestone payments should be sent.
+    </p>
+  </header>
+
+  <div class="grid gap-5 lg:grid-cols-2 lg:gap-6">
+    <section aria-labelledby="current-payout-heading" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+      <div class="mb-5 flex items-start gap-3">
+        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5">
+            <rect x="3" y="5" width="18" height="14" rx="2"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h3"/>
+          </svg>
+        </span>
+        <div>
+          <h2 id="current-payout-heading" class="font-semibold text-slate-900">Default payout account</h2>
+          <p class="mt-1 text-sm leading-5 text-slate-500">Approved milestone payments are sent here.</p>
+        </div>
+      </div>
+
+      {% if current %}
+        <div class="rounded-xl border border-emerald-100 bg-emerald-50/70 p-4">
+          <div class="mb-4 flex items-center justify-between gap-3">
+            <p class="text-xs font-semibold uppercase tracking-wide text-emerald-800">Currently active</p>
+            <span class="rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-emerald-800">Default</span>
+          </div>
+          <p class="break-words text-base font-semibold text-slate-900">{{ current.account_name }}</p>
+          <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600">
+            <span>{{ current.bank_name|default:current.bank_code }}</span>
+            <span aria-hidden="true">·</span>
+            <span>•••• {{ current.account_number|slice:"-4:" }}</span>
+          </div>
+        </div>
+      {% else %}
+        <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4">
+          <p class="font-medium text-slate-800">No payout account added yet</p>
+          <p class="mt-1 text-sm leading-5 text-slate-500">Add an account to receive approved milestone payments.</p>
+        </div>
+      {% endif %}
+    </section>
+
+    <section aria-labelledby="payout-form-heading" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+      <h2 id="payout-form-heading" class="text-lg font-semibold text-slate-900">Add or change account</h2>
+      <p class="mt-1 text-sm leading-5 text-slate-500">
+        Saving a new account makes it your default for future payouts.
+      </p>
+
+      <form method="post" class="mt-5">
+        {% csrf_token %}
+        {% include "partials/form_fields.html" %}
+        <button type="submit" class="mt-1 min-h-12 w-full rounded-xl bg-emerald-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 sm:text-base">
+          Save as default payout account
+        </button>
+      </form>
+    </section>
+  </div>
 </div>
 {% endblock %}

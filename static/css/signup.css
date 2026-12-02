@@ -1,0 +1,96 @@
+.signup-form input:not([type="checkbox"]):not([type="radio"]),
+.signup-form select {
+  min-height: 2.75rem;
+}
+
+.signup-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.signup-role-options {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.signup-role-option {
+  display: flex;
+  min-height: 5rem;
+  align-items: flex-start;
+  gap: 0.75rem;
+  cursor: pointer;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.875rem;
+  background: #fff;
+  padding: 0.875rem;
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+
+.signup-role-option:hover {
+  border-color: #6ee7b7;
+  background: #f8fffb;
+}
+
+.signup-role-option:has(input:checked) {
+  border-color: #059669;
+  background: #ecfdf5;
+  box-shadow: 0 0 0 1px #059669;
+}
+
+.signup-role-option:has(input:focus-visible) {
+  outline: 3px solid rgb(5 150 105 / 25%);
+  outline-offset: 2px;
+}
+
+.signup-role-option input {
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 auto;
+  margin-top: 0.15rem;
+  accent-color: #047857;
+}
+
+.signup-role-option__copy {
+  min-width: 0;
+}
+
+.signup-form .field-help-text ul {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.65rem;
+  padding: 0;
+  list-style: none;
+}
+
+.signup-form .field-help-text li {
+  position: relative;
+  padding-left: 1rem;
+}
+
+.signup-form .field-help-text li::before {
+  position: absolute;
+  left: 0;
+  color: #059669;
+  content: "•";
+  font-weight: 800;
+}
+
+@media (min-width: 640px) {
+  .signup-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 1rem;
+  }
+
+  .signup-fields > [data-field="username"],
+  .signup-fields > [data-field="email"],
+  .signup-fields > [data-field="role"],
+  .signup-fields > [data-field="password1"],
+  .signup-fields > [data-field="password2"] {
+    grid-column: 1 / -1;
+  }
+
+  .signup-role-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
