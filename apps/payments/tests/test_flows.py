@@ -964,7 +964,10 @@ class EscrowFlowTests(TestCase):
         self.assertEqual(self.client.get(self.project.get_absolute_url()).status_code, 403)
 
 
-@override_settings(CLIENT_FEE_SCHEDULE={"GHS": (100, 0, 0)})
+@override_settings(
+    PAYSTACK_SECRET_KEY=SECRET,
+    CLIENT_FEE_SCHEDULE={"GHS": (100, 0, 0)},
+)
 class FundingConcurrencyTests(TransactionTestCase):
     def setUp(self):
         self.client_user = User.objects.create_user(
@@ -1001,6 +1004,10 @@ class FundingConcurrencyTests(TransactionTestCase):
                     "access_code": "concurrent-code",
                 },
             ) as initialize,
+            mock.patch(
+                "apps.payments.paystack.verify_transaction",
+                return_value={"status": "pending"},
+            ) as verify,
             ThreadPoolExecutor(max_workers=2) as executor,
         ):
             results = list(executor.map(lambda _: start_funding(), range(2)))
@@ -1008,6 +1015,7 @@ class FundingConcurrencyTests(TransactionTestCase):
         self.assertEqual(sum(result[0] == "started" for result in results), 1)
         self.assertEqual(sum(result[0] == "rejected" for result in results), 1)
         self.assertEqual(initialize.call_count, 1)
+        verify.assert_called_once()
         self.assertEqual(
             Transaction.objects.filter(
                 milestone=self.milestone,
