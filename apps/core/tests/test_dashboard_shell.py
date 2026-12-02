@@ -46,6 +46,18 @@ class DashboardShellTests(TestCase):
         self.assertContains(response, "profile-avatar.svg")
         self.assertContains(response, 'action="/logout/"')
         self.assertNotContains(response, 'id="footer"')
+        self.assertNotContains(response, 'href="/payout-account/"')
+
+    def test_freelancer_payout_page_is_listed_under_account(self):
+        self.client.force_login(self.freelancer)
+
+        response = self.client.get(reverse("payout_account"))
+        html = response.content.decode()
+
+        self.assertContains(response, "Where should we pay you?")
+        self.assertContains(response, 'aria-current="page"')
+        self.assertLess(html.index(">Account</p>"), html.index('href="/payout-account/"'))
+        self.assertNotContains(response, 'id="footer"')
 
     def test_action_notification_links_to_project(self):
         self.milestone.status = Milestone.Status.SUBMITTED

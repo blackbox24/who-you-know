@@ -36,15 +36,6 @@
         <span aria-hidden="true" class="flex h-5 w-5 items-center justify-center rounded-md border border-current text-base leading-none">+</span>
         New project
       </a>
-    {% else %}
-      <a href="{% url 'payout_account' %}" @click="sidebarOpen = false" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition
-        {% if request.resolver_match.url_name == 'payout_account' %}bg-emerald-50 text-emerald-800{% else %}text-slate-600 hover:bg-slate-50 hover:text-slate-900{% endif %}">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5">
-          <rect x="3" y="5" width="18" height="14" rx="2"/>
-          <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18"/>
-        </svg>
-        Payout account
-      </a>
     {% endif %}
 
     <p class="mb-2 mt-8 px-3 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Account</p>
@@ -55,6 +46,17 @@
       </svg>
       Account settings
     </a>
+    {% if user.is_freelancer %}
+      <a href="{% url 'payout_account' %}" @click="sidebarOpen = false" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition
+        {% if request.resolver_match.url_name == 'payout_account' %}bg-emerald-50 text-emerald-800{% else %}text-slate-600 hover:bg-slate-50 hover:text-slate-900{% endif %}"
+        {% if request.resolver_match.url_name == 'payout_account' %}aria-current="page"{% endif %}>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5">
+          <rect x="3" y="5" width="18" height="14" rx="2"/>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h3"/>
+        </svg>
+        Payout account
+      </a>
+    {% endif %}
     <a href="{% url 'mfa_index' %}" @click="sidebarOpen = false" class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900">
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5">
         <path stroke-linecap="round" stroke-linejoin="round" d="M12 3 20 6v5c0 5-3.4 8.3-8 10-4.6-1.7-8-5-8-10V6l8-3Z"/>
