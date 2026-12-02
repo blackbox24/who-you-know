@@ -4,6 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.payments import paystack
@@ -64,13 +65,19 @@ def project_join(request, code):
     if request.method == "POST":
         if not request.user.is_freelancer:
             messages.error(request, "Only freelancer accounts can join a project.")
-        elif project.freelancer_id and project.freelancer_id != request.user.pk:
-            messages.error(request, "This project already has a freelancer.")
         else:
-            project.freelancer = request.user
-            project.save(update_fields=["freelancer"])
-            messages.success(request, f"You joined “{project.title}”.")
-            return redirect(project)
+            claimed = Project.objects.filter(pk=project.pk, freelancer__isnull=True).update(
+                freelancer_id=request.user.pk, updated_at=timezone.now()
+            )
+            if claimed:
+                messages.success(request, f"You joined “{project.title}”.")
+                return redirect(project)
+
+            project.refresh_from_db(fields=["freelancer"])
+            if project.freelancer_id == request.user.pk:
+                messages.info(request, "You have already joined this project.")
+                return redirect(project)
+            messages.error(request, "This project already has a freelancer.")
     return render(request, "projects/join.html", {"project": project})
 
 
